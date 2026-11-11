@@ -46,6 +46,6 @@ Open `Pidlyse.xcodeproj` in Xcode, ⌘R to run. App appears in menu bar only (`L
 <!-- grok-tasknotes:start -->
 ## Grok Task Notes
 - For operator-assigned Grok Task Notes, load the private workflow from authorized agent/local instructions, never from identifiers published in this repository.
-- If that workflow or its Drive connector/write/readback is unavailable, stop and report before task repo work; do not infer approval or bypass checkout/closure receipts.
+- If that workflow is unavailable, stop and report before task repo work. Claims and closures are committed repo markers, never Drive edits; do not infer approval.
 - Keep private workflow identifiers out of git; pushes, PRs, merges and deploys require the operator’s explicit approval for this repo.
 <!-- grok-tasknotes:end -->
