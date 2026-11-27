@@ -61,10 +61,35 @@ final class CustomRuleTests: XCTestCase {
 
     func testEnumerate_customRule_alwaysNeedsReview_evenAsStrongStray() {
         // Orphaned + old + no TTY would be an easy/safe test-runner, but a custom
-        // match is forced to moderate → needsReview (never auto-killable).
+        // match with no built-in kind is floored at moderate → needsReview.
         let output = "  4000     1 01:46:38 ??   0.0  4096   /opt/app/my-daemon --serve"
         let items = ScanCore.enumerate(elapsedThreshold: 30 * 60, psOutput: output,
                                        customRules: [CustomRule(substring: "my-daemon", label: "My Daemon")])
+        XCTAssertEqual(items.first?.riskTier, .moderate)
+        XCTAssertEqual(items.first?.bucket, .needsReview)
+    }
+
+    func testEnumerate_customRule_keepsBuiltinHighTier_andStaysOutOfSweep() throws {
+        // A labelled long-running `node` server keeps `.node`'s `.high` tier, so a
+        // stray verdict can't pull it into "Clean all". (PID-106)
+        let output = "  4000     1 01:46:38 ??   0.0  4096   node /app/my-worker.js"
+        let items = ScanCore.enumerate(elapsedThreshold: 30 * 60, psOutput: output,
+                                       customRules: [CustomRule(substring: "my-worker", label: "My Worker")])
+        let item = try XCTUnwrap(items.first)
+        XCTAssertEqual(item.kind, .custom)
+        XCTAssertEqual(item.riskTier, .high)
+        XCTAssertFalse(ScanPipeline.isSweepable(verdict: .sessionEnded, riskTier: item.riskTier,
+                                                isProtected: false, isPortBound: false,
+                                                killability: .killable))
+    }
+
+    func testEnumerate_customRule_overEasyBuiltin_staysModerate() {
+        // An orphaned, old, no-TTY pytest is `.easy` built-in; a custom label keeps
+        // the `.moderate` floor rather than adopting the less cautious tier. (PID-106)
+        let output = "  4000     1 01:46:38 ??   0.0  4096   python -m pytest tests/my-suite"
+        let items = ScanCore.enumerate(elapsedThreshold: 30 * 60, psOutput: output,
+                                       customRules: [CustomRule(substring: "my-suite", label: "My Suite")])
+        XCTAssertEqual(items.first?.kind, .custom)
         XCTAssertEqual(items.first?.riskTier, .moderate)
         XCTAssertEqual(items.first?.bucket, .needsReview)
     }

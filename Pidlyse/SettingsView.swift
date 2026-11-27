@@ -116,7 +116,7 @@ struct SettingsView: View {
                 TextEditor(text: customRulesText)
                     .font(.system(.body, design: .monospaced))
                     .frame(minHeight: 80)
-                Text("One rule per line as `substring = label` — matching processes surface under the label in Needs Review (never auto-killable).")
+                Text("One rule per line as `substring = label` — matching processes surface under the label in Needs Review. A label keeps the risk of any built-in match (a labelled node server is never swept by Clean all); a match no built-in kind covers can be swept once it reads as a stray.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }

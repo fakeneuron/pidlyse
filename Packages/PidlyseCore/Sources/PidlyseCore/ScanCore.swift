@@ -215,6 +215,8 @@ public enum ScanCore {
     /// User `customRules` are consulted **ahead of** `detectKind`: a custom-rule
     /// match relabels the process (`.custom` kind + `customLabel`) even when a
     /// built-in kind would also match, and always lands in Needs Review. (PID-54.3)
+    /// Its tier is the more cautious of `.moderate` and that built-in kind's tier, so
+    /// relabelling real dev infra never makes it sweepable. (PID-106)
     public static func makeItem(from line: String, elapsedThreshold: TimeInterval,
                                 registeredPIDs: Set<Int32> = [],
                                 portScanUnavailable: Bool = false,
@@ -225,10 +227,11 @@ public enum ScanCore {
         guard let p = parsePSLine(line) else { return nil }
         let kind: ProcessKind
         let customLabel: String?
+        let builtinKind = detectKind(p.args)
         if let rule = CustomRule.firstMatch(p.args, in: customRules) {
             kind = .custom
             customLabel = rule.label
-        } else if let detected = detectKind(p.args) {
+        } else if let detected = builtinKind {
             kind = detected
             customLabel = nil
         } else {
@@ -240,10 +243,13 @@ public enum ScanCore {
         let rssKB = Int(p.rss) ?? 0
         let hasTTY = ProcessItem.isTTYAttached(p.tty)
         let isOrphan = p.ppid == 1
-        var tier = riskTier(kind: kind,
-                            hasTTY: hasTTY,
-                            isOrphan: isOrphan,
-                            isOld: elapsed >= elapsedThreshold)
+        let isOld = elapsed >= elapsedThreshold
+        var tier = riskTier(kind: kind, hasTTY: hasTTY, isOrphan: isOrphan, isOld: isOld)
+        // A custom rule changes the label, never the kill-safety: keep the built-in
+        // kind's tier when it is more cautious, so a labelled `node` stays `.high`. (PID-106)
+        if kind == .custom, let builtin = builtinKind {
+            tier = max(tier, riskTier(kind: builtin, hasTTY: hasTTY, isOrphan: isOrphan, isOld: isOld))
+        }
         if (portScanUnavailable || registeredPIDs.contains(p.pid)) && tier == .easy { tier = .moderate }
         // Capture the scan-time start-time identity token (when a provider is
         // supplied) so the kill path can detect PID reuse before SIGTERM. (PID-35.3)
@@ -438,7 +444,7 @@ public enum ScanCore {
         case .npm, .vite, .bun, .nextjs, .astro, .cargo, .goRun, .electron:
             return strongStray ? .moderate : .high
         case .custom:
-            return .moderate   // user-defined match: never easy → always needsReview
+            return .moderate   // user-defined match: never easy → always needsReview; makeItem raises it to a matching built-in's tier (PID-106)
         case .docker, .uvicorn, .node, .llmServer:
             return .high   // handled above; keeps the switch exhaustive
         }

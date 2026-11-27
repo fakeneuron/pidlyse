@@ -121,7 +121,8 @@ final class ScanEngine: ObservableObject {
     }
 
     /// User-defined detection rules (substring → friendly label), consulted ahead
-    /// of the built-in kinds and always surfaced in Needs Review (PID-54.3). The
+    /// of the built-in kinds and always surfaced in Needs Review (PID-54.3), keeping a
+    /// matched built-in kind's risk tier when it is more cautious (PID-106). The
     /// substring-ignore complement to `ignoredNames`: where an ignore *hides* a
     /// match, a custom rule *adds* one. Persisted to UserDefaults as a `[String]`
     /// of `substring = label` lines. Empty = built-in detection only (the default).

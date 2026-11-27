@@ -32,7 +32,7 @@ Pidlyse/
         AncestryResolver.swift    # pure `ps -axo pid/ppid/tty/comm` parse (tty + app-bundle flag per node); `processTable(psOutput:)` + `ancestorChain(ofPPID:in:)` cycle-guarded walk to launchd
         OpenFilesResolver.swift   # on-demand `lsof -p <pid>` parse; `OpenFile`/`OpenFileList` model + `openFiles(forPID:)` composer; REG+socket filter
         IgnoreRule.swift          # model: command-substring ignore, optionally scoped to a cwd path prefix
-        CustomRule.swift          # model: user-defined command-substring rule + friendly label (always Needs Review)
+        CustomRule.swift          # model: user-defined command-substring rule + friendly label (Needs Review; keeps a matched built-in's tier)
         ScanHistory.swift         # rolling-window per-process CPU cache (PID+startTime keyed) + sustained-low-CPU query
         RespawnHistory.swift      # session-only respawn cache: command-signature normalization + per-identity windowed watches on verified kills
         StrayVerdict.swift        # pure stray verdict over a whole scan: session ended (no tty/app anchor up to launchd) / duplicate / idle / running
@@ -74,7 +74,7 @@ Runs on a configurable timer (default: every 2 min). Shells out to `ps -axww -o 
 
 | Pattern | `kind` | Category |
 |---------|--------|----------|
-| *user-defined substring* (Settings → Custom rules) | `custom` | Consulted **ahead of** all built-ins; carries the user's friendly label, always Needs Review |
+| *user-defined substring* (Settings → Custom rules) | `custom` | Consulted **ahead of** all built-ins; carries the user's friendly label, always Needs Review, and keeps a matched built-in kind's tier when more cautious |
 | `playwright-mcp` / `@playwright/mcp` | `playwrightMCP` | Orphaned MCP browser tooling |
 | `@modelcontextprotocol` / `mcp-server-*` | `mcpServer` | Orphaned MCP servers (filesystem/git/etc.) |
 | `pytest`, `vitest`, `jest`, `playwright test` | `pytest` / `vitest` / `jest` / `playwrightTest` | Hung test runners |
@@ -92,7 +92,7 @@ Runs on a configurable timer (default: every 2 min). Shells out to `ps -axww -o 
 | `bun` | `bun` | JS runtime / package manager |
 | `node` | `node` | Node.js runtime |
 
-User-defined **custom rules** (one command substring → a friendly label, edited in Settings and persisted to UserDefaults) are consulted before the built-in patterns: a match surfaces the process as `kind == custom` under the user's label and is always classified Needs Review — never auto-killable. A process that matches neither a custom rule nor a built-in `kind` is not a stray candidate and is excluded.
+User-defined **custom rules** (one command substring → a friendly label, edited in Settings and persisted to UserDefaults) are consulted before the built-in patterns: a match surfaces the process as `kind == custom` under the user's label and is always classified Needs Review. The label changes, the kill-safety doesn't: the tier is the more cautious of `moderate` and the tier the built-in `kind` would have given it, so a labelled `node` / `uvicorn` / `docker` / LLM server stays `high` and out of "Clean all"; a custom-only match (no built-in `kind`) is `moderate` and, like any moderate row, can be swept once it reads as a stray. A process that matches neither a custom rule nor a built-in `kind` is not a stray candidate and is excluded.
 
 Two user-managed override lists (Settings, UserDefaults) further shape results (PID-54.4):
 
@@ -116,7 +116,7 @@ Each candidate carries a descriptive **`kind`** (see the Scan Engine table) and 
 | **easy** | **Safe to kill** | Test runner / playwright-mcp / MCP server / Chrome helper that is a *strong stray*: old elapsed **and** no TTY **and** parent dead |
 | **moderate** | **Needs review** | A candidate without all three strong-stray signals (recently started, has a TTY, or parent still alive) |
 | **high** | **Needs review** | Real dev infra (`docker`, `uvicorn`, `node`, `llmServer`) — never an easy kill regardless of signals; also the dev-server / build-tool family (`npm`/`vite`/`bun`/`nextjs`/`astro`/`cargo`/`goRun`/`electron`) when not a strong stray |
-| **moderate** (fixed) | **Needs review** | User-defined `custom`-rule matches — always Needs Review regardless of stray signals |
+| **moderate** (floor) | **Needs review** | User-defined `custom`-rule matches — always Needs Review regardless of stray signals; raised to the matched built-in kind's tier when that is higher |
 
 `bucket = (riskTier == .easy) ? .safe : .needsReview`. A process is **never auto-killed**; `safe` items still require an explicit click (per AGENTS.md).
 
