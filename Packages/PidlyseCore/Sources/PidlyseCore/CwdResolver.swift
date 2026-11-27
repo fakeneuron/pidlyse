@@ -52,16 +52,45 @@ public enum CwdResolver {
         }
     }
 
-    /// True when `cwd` sits at or under `prefix` — a plain path-prefix containment used
-    /// by both the protected-projects overlay and the cwd-scoped ignores (PID-54.4).
-    /// Compare like-for-like: pass the same `~`-abbreviated form on each side (the
-    /// scan's `ProcessCwd.fullPath` and the stored project prefix are both abbreviated).
+    /// True when `cwd` sits at or under `prefix` — the plain string containment under
+    /// `covers` (PID-54.4). Compares the strings as given, so callers matching a stored
+    /// entry against a scan cwd go through `covers`, which canonicalizes both first.
     /// A trailing slash on `prefix` is tolerated; an empty `prefix` matches nothing, so a
     /// blank editor line can never protect/ignore everything by accident.
     public static func isUnderPrefix(_ cwd: String, _ prefix: String) -> Bool {
         let p = prefix.hasSuffix("/") ? String(prefix.dropLast()) : prefix
         guard !p.isEmpty else { return false }
         return cwd == p || cwd.hasPrefix(p + "/")
+    }
+
+    /// True when a user-entered project path (`entry`: a protected project, or a scoped
+    /// ignore's ` @ ` prefix) covers the scan's `cwd` (`ProcessCwd.fullPath`). The one
+    /// matcher the protect overlay, the un-protect toggle, and scoped ignores share
+    /// (PID-105). Both sides are canonicalized and compared case-insensitively, so
+    /// `~/code/x`, `/Users/me/code/x`, and `~/Code/X` all cover a cwd under `~/Code/x`.
+    /// Deliberately pure — no `realpath(3)`: this runs per row on the main thread, and a
+    /// filesystem lookup could stall on a stale network volume or fail in a TCC-guarded
+    /// folder. Case-insensitive matches the default APFS volume; on a case-sensitive one
+    /// it errs toward covering more. The cwd side needs no symlink resolution — `lsof`
+    /// reports the kernel's real path. A blank entry matches nothing.
+    public static func covers(entry: String, cwd: String,
+                              home: String = NSHomeDirectory()) -> Bool {
+        isUnderPrefix(canonicalPath(cwd, home: home), canonicalPath(entry, home: home))
+    }
+
+    /// The comparison form of a path a user typed or a scan reported: whitespace
+    /// trimmed, a leading `~` expanded against `home`, lowercased. Pure.
+    public static func canonicalPath(_ path: String, home: String) -> String {
+        expandHome(path.trimmingCharacters(in: .whitespaces), home: home).lowercased()
+    }
+
+    /// Inverse of `abbreviateHome`: a leading `~` (alone or as `~/…`) becomes `home`.
+    /// `~user` forms and every other path are returned unchanged.
+    public static func expandHome(_ path: String, home: String) -> String {
+        guard !home.isEmpty else { return path }
+        if path == "~" { return home }
+        if path.hasPrefix("~/") { return home + path.dropFirst() }
+        return path
     }
 
     /// Parse `lsof -Fpn` field output into PID → cwd path. A `p<pid>` line opens a

@@ -111,12 +111,12 @@ public enum ScanPipeline {
 
     /// Whether `item`'s resolved cwd sits under a protected project tree (PID-54.4).
     /// A view/sweep overlay, never a classification change. False when the cwd
-    /// didn't resolve.
+    /// didn't resolve. Entries match in any accepted form (`CwdResolver.covers`, PID-105).
     public static func isProtected(_ item: ProcessItem,
                                    cwds: [Int32: ProcessCwd],
                                    protectedProjects: [String]) -> Bool {
         guard let cwd = cwds[item.pid]?.fullPath else { return false }
-        return protectedProjects.contains { CwdResolver.isUnderPrefix(cwd, $0) }
+        return protectedProjects.contains { CwdResolver.covers(entry: $0, cwd: cwd) }
     }
 
     /// Whether `item`, or any process folded into its row, listens on a registered

@@ -8,7 +8,7 @@ See [`SPEC.md`](../SPEC.md) for the canonical workflow contract.
 
 ## High
 
-- [ ] **PID-105** [moderate]🧩 | protected-path-match — Protected-project entries are compared as raw strings against the scan's `~`-abbreviated cwd (`ScanPipeline.isProtected` → `CwdResolver.isUnderPrefix`), so an entry written as an absolute `/Users/…/code/x` path, or in a different letter case than the cwd `lsof` reports, protects nothing and "Clean all" sweeps that project. Canonicalize both sides once in core (expand `~`, `realpath(3)` for on-disk case) for protected entries and scoped `@` ignores, name the accepted forms in the Settings caption, and add absolute-path and case cases to `ScanPipelineTests`. Surfaced by audit 2026-11-26 (Finding #1, Critical).
+(none)
 
 ## Medium
 
@@ -26,6 +26,7 @@ See [`SPEC.md`](../SPEC.md) for the canonical workflow contract.
 
 ## Completed
 
+- [x] **PID-105** [moderate]🧩 | protected-path-match — Completed 2026-11-26.
 - [x] **PID-111** [moderate]🧩 | custom-label-keeps-kind — Completed 2026-11-26.
 - [x] **PID-106** [moderate]🧩 | custom-rule-keeps-risk — Completed 2026-11-26.
 - [x] **PID-108** [light]🔧 [unattended] | release-test-gate — Completed 2026-11-26.

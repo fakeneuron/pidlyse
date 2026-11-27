@@ -294,7 +294,7 @@ public enum ScanCore {
             guard let cwd = cwds[item.pid]?.fullPath else { return true }
             return !scoped.contains { rule in
                 item.command.localizedCaseInsensitiveContains(rule.substring)
-                    && CwdResolver.isUnderPrefix(cwd, rule.pathPrefix!)
+                    && CwdResolver.covers(entry: rule.pathPrefix!, cwd: cwd)
             }
         }
     }

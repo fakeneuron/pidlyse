@@ -66,7 +66,7 @@ struct SettingsView: View {
     }
 
     /// Binding that joins/splits `protectedProjects` on newlines for the TextEditor —
-    /// one `~`-abbreviated project path per line, mirroring `ignoredNamesText` (PID-54.4).
+    /// one project path per line (`~/…` or absolute, PID-105), mirroring `ignoredNamesText` (PID-54.4).
     private var protectedProjectsText: Binding<String> {
         Binding(
             get: { engine.protectedProjects.joined(separator: "\n") },
@@ -108,7 +108,7 @@ struct SettingsView: View {
                 TextEditor(text: ignoredNamesText)
                     .font(.system(.body, design: .monospaced))
                     .frame(minHeight: 80)
-                Text("One command substring per line — matching processes are hidden. Append ` @ <path>` to scope a rule to one project tree (e.g. `node @ ~/code/bidviz`).")
+                Text("One command substring per line — matching processes are hidden. Append ` @ <path>` to scope a rule to one project tree (e.g. `node @ ~/code/bidviz`); the path may be `~/…` or absolute, in any letter case.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
@@ -124,7 +124,7 @@ struct SettingsView: View {
                 TextEditor(text: protectedProjectsText)
                     .font(.system(.body, design: .monospaced))
                     .frame(minHeight: 80)
-                Text("One project path per line — processes whose working directory is under that tree are kept out of \u{201C}Clean all\u{201D} (still listed and individually killable). Add or remove from a row's right-click menu.")
+                Text("One project path per line, `~/…` or absolute, in any letter case — processes whose working directory is under that tree are kept out of \u{201C}Clean all\u{201D} (still listed and individually killable). Add or remove from a row's right-click menu.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }

@@ -11,8 +11,9 @@ import Foundation
 public struct IgnoreRule: Equatable {
     /// Case-insensitive command substring to match.
     public let substring: String
-    /// The `~`-abbreviated project tree the rule is scoped to, or `nil` for a global
-    /// ignore that applies regardless of working directory.
+    /// The project tree the rule is scoped to, as typed (`~/…` or absolute, any case,
+    /// matched through `CwdResolver.covers`, PID-105), or `nil` for a global ignore that
+    /// applies regardless of working directory.
     public let pathPrefix: String?
 
     public init(substring: String, pathPrefix: String? = nil) {

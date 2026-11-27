@@ -118,4 +118,21 @@ final class CwdResolverTests: XCTestCase {
     func testIsUnderPrefix_emptyPrefix_matchesNothing() {
         XCTAssertFalse(CwdResolver.isUnderPrefix("~/code/bidviz", ""))
     }
+
+    // MARK: - canonicalPath / covers (PID-105)
+
+    func testCanonicalPath_expandsTildeTrimsAndFoldsCase() {
+        XCTAssertEqual(CwdResolver.canonicalPath(" ~/Code/X ", home: "/Users/x"), "/users/x/code/x")
+        XCTAssertEqual(CwdResolver.canonicalPath("~", home: "/Users/x"), "/users/x")
+        XCTAssertEqual(CwdResolver.canonicalPath("~bob/x", home: "/Users/x"), "~bob/x")
+    }
+
+    func testCovers_abbreviatedAbsoluteAndCaseFormsAgree() {
+        XCTAssertTrue(CwdResolver.covers(entry: "/Users/x/code/x", cwd: "~/code/x/app", home: "/Users/x"))
+        XCTAssertTrue(CwdResolver.covers(entry: "~/code/x", cwd: "~/Code/X/app", home: "/Users/x"))
+        XCTAssertTrue(CwdResolver.covers(entry: "~/code/x/", cwd: "/Users/x/code/x", home: "/Users/x"))
+        XCTAssertFalse(CwdResolver.covers(entry: "~/code/x2", cwd: "~/code/x", home: "/Users/x"))
+        XCTAssertFalse(CwdResolver.covers(entry: "~/code/x", cwd: "~/code/x2", home: "/Users/x"))
+        XCTAssertFalse(CwdResolver.covers(entry: "  ", cwd: "~/code/x", home: "/Users/x"))
+    }
 }

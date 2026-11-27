@@ -654,7 +654,7 @@ struct MenuBarView: View {
     private func toggleProtected(_ item: ProcessItem) {
         guard let cwd = engine.cwds[item.pid] else { return }
         if isProtected(item) {
-            engine.protectedProjects.removeAll { CwdResolver.isUnderPrefix(cwd.fullPath, $0) }
+            engine.protectedProjects.removeAll { CwdResolver.covers(entry: $0, cwd: cwd.fullPath) }
         } else {
             engine.protectedProjects.append(cwd.projectRoot ?? cwd.fullPath)
         }

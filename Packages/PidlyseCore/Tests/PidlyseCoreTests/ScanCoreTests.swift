@@ -568,6 +568,21 @@ final class ScanCoreTests: XCTestCase {
         XCTAssertEqual(ScanCore.applyScopedIgnores(items, cwds: cwds, rules: rules).count, 1)
     }
 
+    // The ` @ ` prefix accepts the same forms as a protected entry (PID-105).
+    func testApplyScopedIgnores_absolutePrefix() {
+        let items = [scopeItem(pid: 10, command: "node /app/server.js")]
+        let cwds: [Int32: ProcessCwd] = [10: ProcessCwd(label: "bidviz", fullPath: "~/code/bidviz/web")]
+        let rules = [IgnoreRule(substring: "node", pathPrefix: NSHomeDirectory() + "/code/bidviz")]
+        XCTAssertEqual(ScanCore.applyScopedIgnores(items, cwds: cwds, rules: rules).count, 0)
+    }
+
+    func testApplyScopedIgnores_prefixInADifferentCaseThanCwd() {
+        let items = [scopeItem(pid: 10, command: "node /app/server.js")]
+        let cwds: [Int32: ProcessCwd] = [10: ProcessCwd(label: "BidViz", fullPath: "~/Code/BidViz")]
+        let rules = [IgnoreRule(substring: "node", pathPrefix: "~/code/bidviz")]
+        XCTAssertEqual(ScanCore.applyScopedIgnores(items, cwds: cwds, rules: rules).count, 0)
+    }
+
     func testApplyScopedIgnores_substringMustAlsoMatch() {
         // cwd under prefix but the command lacks the substring → kept.
         let items = [scopeItem(pid: 10, command: "node /app/server.js")]

@@ -99,8 +99,8 @@ final class ScanEngine: ObservableObject {
 
     /// Project trees whose processes are kept out of the "Clean all" bulk sweep
     /// (marked 🔒, still individually killable) — the protected-list override (PID-54.4).
-    /// Each entry is a `~`-abbreviated path prefix; a process is protected when its
-    /// resolved cwd sits under any entry (`CwdResolver.isUnderPrefix`). Edited via the
+    /// Each entry is a path prefix (`~/…` or absolute, any case); a process is protected
+    /// when its resolved cwd sits under any entry (`CwdResolver.covers`, PID-105). Edited via the
     /// per-row 🔒 toggle or the Settings list. Persisted to UserDefaults as a `[String]`.
     /// Not threaded into the scan — protection is a view-side overlay so lock/un-lock is
     /// instant (no rescan). Empty = nothing protected (the default).

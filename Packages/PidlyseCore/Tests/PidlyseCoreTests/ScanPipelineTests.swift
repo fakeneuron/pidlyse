@@ -68,6 +68,29 @@ final class ScanPipelineTests: XCTestCase {
         XCTAssertFalse(ScanPipeline.isProtected(item(10), cwds: [:], protectedProjects: ["~"]))
     }
 
+    // An absolute entry names the same tree the scan reports `~`-abbreviated (PID-105).
+    func testIsProtected_absoluteEntryMatchesAbbreviatedCwd() {
+        let cwds: [Int32: ProcessCwd] = [10: ProcessCwd(label: "proj", fullPath: "~/code/proj/app")]
+        let absolute = NSHomeDirectory() + "/code/proj"
+        XCTAssertTrue(ScanPipeline.isProtected(item(10), cwds: cwds, protectedProjects: [absolute]))
+        XCTAssertFalse(ScanPipeline.isProtected(item(10), cwds: cwds, protectedProjects: [absolute + "2"]))
+    }
+
+    // An entry typed in another letter case than the path `lsof` reports still
+    // protects (PID-105), in both the `~` and absolute forms.
+    func testIsProtected_entryInADifferentCaseMatchesCwd() {
+        let cwds: [Int32: ProcessCwd] = [10: ProcessCwd(label: "MyProj/App", fullPath: "~/Code/MyProj/App")]
+        XCTAssertTrue(ScanPipeline.isProtected(item(10), cwds: cwds, protectedProjects: ["~/code/myproj"]))
+        XCTAssertTrue(ScanPipeline.isProtected(item(10), cwds: cwds,
+                                               protectedProjects: [NSHomeDirectory().uppercased() + "/CODE/MYPROJ"]))
+        XCTAssertFalse(ScanPipeline.isProtected(item(10), cwds: cwds, protectedProjects: ["~/code/myproj2"]))
+    }
+
+    func testIsProtected_blankEntryProtectsNothing() {
+        let cwds: [Int32: ProcessCwd] = [10: ProcessCwd(label: "proj", fullPath: "~/code/proj")]
+        XCTAssertFalse(ScanPipeline.isProtected(item(10), cwds: cwds, protectedProjects: ["  "]))
+    }
+
     func testIsProtected_noProtectedProjects() {
         let cwds: [Int32: ProcessCwd] = [10: ProcessCwd(label: "proj", fullPath: "~/code/proj")]
         XCTAssertFalse(ScanPipeline.isProtected(item(10), cwds: cwds, protectedProjects: []))
