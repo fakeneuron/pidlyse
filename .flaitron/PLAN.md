@@ -20,8 +20,6 @@ See [`SPEC.md`](../SPEC.md) for the canonical workflow contract.
 
 - [ ] **PID-092** [light] | readme-screenshots — Re-record `docs/screenshots/popover.png` and `clean-all.gif`: both date from 2026-07-03 and show the pre-[[PID-EPIC-086]] popover (PID-titled rows, kind groups, a Needs review section). Operator-recorded; refresh the alt text if the framing changes. From [[PID-086.N]] audit.
 
-- [ ] **PID-110** [light]🔧 | release-gitleaks — `release.yml` runs no secret scan, unlike `test.yml`'s gitleaks step, so a `v*` tag on a commit that skipped `test.yml` publishes a DMG unscanned. Add the same gitleaks step ahead of `make build-release`. Surfaced by [[PID-108]]'s External review.
-
 - [ ] **PID-115** [moderate]🧩 | disabled-kind-hides-rule — Unchecking a built-in kind silently hides custom-rule matches of that kind (`ScanCore.swift:218`). Decide if intended; else let explicit rules bypass `disabledKinds`. From [[PID-112]] review.
 
 ## Future Opportunities
@@ -30,6 +28,7 @@ See [`SPEC.md`](../SPEC.md) for the canonical workflow contract.
 
 ## Completed
 
+- [x] **PID-110** [light]🔧 | release-gitleaks — `release.yml` now runs the same pinned, checksum-verified gitleaks step as `test.yml` right after checkout, ahead of the tests and `make build-release`; no tasknote. Completed 2026-11-27.
 - [x] **PID-112** [moderate]🧩 | unprotect-removes-parent — Completed 2026-11-27.
 - [x] **PID-107** [moderate]🧩 | respawn-vs-rerun — Completed 2026-11-26.
 - [x] **PID-105** [moderate]🧩 | protected-path-match — Completed 2026-11-26.
