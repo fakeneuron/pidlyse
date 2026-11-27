@@ -2,6 +2,28 @@
 
 Closed rows rotated out of `PLAN.md` `## Completed` (append-only; contract: `.flaitron/core/SPEC/plan-filing.md` §"`## Completed` rotation").
 
+## Completed 2026-10
+
+- [x] **PID-EPIC-080** [light]🔧 | docs-plan-currency — Completed 2026-10-15.
+  - [x] **PID-080.2** [light]🔧 [unattended] | readme-disk-footprint — Completed 2026-10-08.
+  - [x] **PID-080.3** [light]🔧 [unattended] | plan-completed-rotation — Completed 2026-10-08.
+  - [x] **PID-080.N** [light]🔧 | docs-plan-currency audit — Completed 2026-10-08.
+- [x] **PID-EPIC-078** [heavy]🧠 | test-safety-net — Completed 2026-10-15.
+  - [x] **PID-078.2** [medium]🧩 [unattended] | core-test-target — Completed 2026-10-08.
+  - [x] **PID-078.3** [heavy]🧠 | engine-lifecycle-tests — Completed 2026-10-15.
+  - [x] **PID-078.4** [light]🔧 | core-tests-per-type — Completed 2026-10-15.
+  - [x] **PID-078.N** [medium]🧩 [unattended] | test-safety-net audit — Completed 2026-10-15.
+- [x] **PID-085** [medium]🧩 [unattended] | clean-log-main-thread — Completed 2026-10-12.
+- [x] **PID-084** [medium]🧩 [unattended] | clean-log-lock-hygiene — Completed 2026-10-12.
+- [x] **PID-082** [medium]🧩 [unattended] | clean-log-append-lock — Completed 2026-10-12.
+- [x] **PID-081** [light]🔧 [unattended] | coverage-follows-core-tests — Completed 2026-10-12.
+- [x] **PID-063** [medium]🧠 | docker-scope-trim — Completed 2026-10-07.
+- [x] **PID-076** [light] [unattended] | ci-build-cli — Completed 2026-10-07.
+- [x] **PID-074** [medium] [unattended] | checkout-action-floor — Completed 2026-10-07.
+- [x] **PID-075** [medium] | port-registry-sync — Completed 2026-10-07.
+- [x] **PID-077** [light] | docs-layering — Completed 2026-10-07.
+- [x] **PID-083** [medium] | flaitron rename review — Completed 2026-10-05.
+
 ## Completed 2026-09
 
 - [x] **PID-064** [light]🔧 | gitleaks-ci-step — Completed 2026-09-24.
@@ -18,6 +40,9 @@ Closed rows rotated out of `PLAN.md` `## Completed` (append-only; contract: `.fl
 - [x] **PID-65** [light]🔧 | quality-stack-gaps — Completed 2026-09-23.
 - [x] **PID-67** [light]🔧 | typecheck-verb-missing — Completed 2026-09-23.
 - [x] **PID-068** [light] | brand-kit-back-port — Completed 2026-09-23.
+- [x] **PID-073** [light] | inspector-ppid-grouping — Completed 2026-09-25.
+- [x] **PID-069** [medium]🧠 | respawn-per-identity-watches — Completed 2026-09-25.
+- [x] **PID-070** [light]🔧 | row-layout-legibility — Completed 2026-09-25.
 
 ## Completed 2026-07
 

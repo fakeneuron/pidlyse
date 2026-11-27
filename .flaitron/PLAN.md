@@ -65,28 +65,6 @@ See [`SPEC.md`](../SPEC.md) for the canonical workflow contract.
   - [x] **PID-079.6** [heavy]🧠 | shared-scan-pipeline — Completed 2026-10-15.
   - [x] **PID-079.7** [light]🔧 | settings-keys-in-core — Completed 2026-10-15.
   - [x] **PID-079.N** [heavy]🧠 | consumer-seams audit — Completed 2026-10-15.
-- [x] **PID-EPIC-080** [light]🔧 | docs-plan-currency — Completed 2026-10-15.
-  - [x] **PID-080.2** [light]🔧 [unattended] | readme-disk-footprint — Completed 2026-10-08.
-  - [x] **PID-080.3** [light]🔧 [unattended] | plan-completed-rotation — Completed 2026-10-08.
-  - [x] **PID-080.N** [light]🔧 | docs-plan-currency audit — Completed 2026-10-08.
-- [x] **PID-EPIC-078** [heavy]🧠 | test-safety-net — Completed 2026-10-15.
-  - [x] **PID-078.2** [medium]🧩 [unattended] | core-test-target — Completed 2026-10-08.
-  - [x] **PID-078.3** [heavy]🧠 | engine-lifecycle-tests — Completed 2026-10-15.
-  - [x] **PID-078.4** [light]🔧 | core-tests-per-type — Completed 2026-10-15.
-  - [x] **PID-078.N** [medium]🧩 [unattended] | test-safety-net audit — Completed 2026-10-15.
-- [x] **PID-085** [medium]🧩 [unattended] | clean-log-main-thread — Completed 2026-10-12.
-- [x] **PID-084** [medium]🧩 [unattended] | clean-log-lock-hygiene — Completed 2026-10-12.
-- [x] **PID-082** [medium]🧩 [unattended] | clean-log-append-lock — Completed 2026-10-12.
-- [x] **PID-081** [light]🔧 [unattended] | coverage-follows-core-tests — Completed 2026-10-12.
-- [x] **PID-063** [medium]🧠 | docker-scope-trim — Completed 2026-10-07.
-- [x] **PID-076** [light] [unattended] | ci-build-cli — Completed 2026-10-07.
-- [x] **PID-074** [medium] [unattended] | checkout-action-floor — Completed 2026-10-07.
-- [x] **PID-075** [medium] | port-registry-sync — Completed 2026-10-07.
-- [x] **PID-077** [light] | docs-layering — Completed 2026-10-07.
-- [x] **PID-083** [medium] | flaitron rename review — Completed 2026-10-05.
-- [x] **PID-073** [light] | inspector-ppid-grouping — Completed 2026-09-25.
-- [x] **PID-069** [medium]🧠 | respawn-per-identity-watches — Completed 2026-09-25.
-- [x] **PID-070** [light]🔧 | row-layout-legibility — Completed 2026-09-25.
 
 <!--
 Task-line grammar (see .flaitron/core/SPEC.md §"Task-line format"):
