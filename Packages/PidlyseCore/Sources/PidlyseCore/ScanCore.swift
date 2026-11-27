@@ -100,7 +100,10 @@ public enum ScanCore {
     /// the kill target, the PID-reuse guard, the owner) from the root. Its **label**
     /// (kind/command/customLabel) comes from the *representative*: the first member,
     /// breadth-first from the root, that isn't a launcher (npm/npx, a `sh -c` shell,
-    /// `uv run`), so the row reads as the real process. Its `riskTier` is the most
+    /// `uv run`), so the row reads as the real process. The representative's own custom
+    /// label wins; when it has none, it takes the nearest label among the launchers
+    /// above it (`npx foo = My Tool`), with the `.custom` kind, so a labelled launcher
+    /// doesn't lose its label when it folds (PID-114). Its `riskTier` is the most
     /// cautious of any member — a group is never easier to kill than its riskiest
     /// process — and CPU + RAM are summed. The other members ride on `members` so
     /// `KillCore` can kill and verify each one.
@@ -133,14 +136,23 @@ public enum ScanCore {
             guard !members.isEmpty else { continue }
             let all = [root] + members
             let representative = all.first { !isLauncher($0.command) } ?? root
+            // An unlabelled representative inherits the nearest label on its own launcher
+            // chain up to the root — never a sibling's, which names another process. (PID-114)
+            var customLabel = representative.customLabel
+            var ancestor = representative
+            while customLabel == nil, ancestor.pid != root.pid, let parent = byPID[ancestor.ppid] {
+                ancestor = parent
+                customLabel = parent.customLabel
+            }
             consumed.formUnion(members.map { $0.pid })
             groupByRootPID[root.pid] = ProcessItem(
                 pid: root.pid, ppid: root.ppid, command: representative.command,
-                elapsed: root.elapsed, tty: root.tty, kind: representative.kind,
+                elapsed: root.elapsed, tty: root.tty,
+                kind: customLabel != nil ? .custom : representative.kind,
                 riskTier: all.map { $0.riskTier }.max() ?? root.riskTier,
                 cpuPercent: all.reduce(0) { $0 + $1.cpuPercent },
                 rssKB: all.reduce(0) { $0 + $1.rssKB },
-                startTime: root.startTime, customLabel: representative.customLabel,
+                startTime: root.startTime, customLabel: customLabel,
                 uid: root.uid, members: members, argv: representative.argv,
                 detectedKind: representative.detectedKind)
         }

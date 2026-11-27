@@ -177,6 +177,48 @@ final class CustomRuleTests: XCTestCase {
         XCTAssertEqual(items.last?.displayLabel, "My Worker")
     }
 
+    func testCollapse_labelledLauncherParent_keepsLabel() {
+        // The launcher folds its unlabelled child; the group must not drop "My Tool". (PID-114)
+        let output = """
+          4000     1 01:46:38 ??   0.0  4096   npx my-tool
+          4001  4000 01:46:38 ??   0.0  4096   node /tmp/_npx/bin/cli.js
+        """
+        let items = ScanCore.enumerate(elapsedThreshold: 30 * 60, psOutput: output,
+                                       customRules: [CustomRule(substring: "npx my-tool", label: "My Tool")])
+        XCTAssertEqual(items.map(\.pid), [4000])
+        XCTAssertEqual(items.first?.members.map(\.pid), [4001])
+        XCTAssertEqual(items.first?.displayLabel, "My Tool")
+        XCTAssertEqual(items.first?.displayName, "My Tool")
+        XCTAssertEqual(items.first?.kind, .custom)
+        XCTAssertEqual(items.first?.detectedKind, .node)
+    }
+
+    func testCollapse_labelledChildUnderLabelledLauncher_keepsChildLabel() {
+        let output = """
+          4000     1 01:46:38 ??   0.0  4096   npx my-tool
+          4001  4000 01:46:38 ??   0.0  4096   node /tmp/_npx/bin/my-worker.js
+        """
+        let items = ScanCore.enumerate(elapsedThreshold: 30 * 60, psOutput: output,
+                                       customRules: [CustomRule(substring: "npx my-tool", label: "My Tool"),
+                                                     CustomRule(substring: "my-worker", label: "My Worker")])
+        XCTAssertEqual(items.map(\.pid), [4000])
+        XCTAssertEqual(items.first?.displayLabel, "My Worker")
+    }
+
+    func testCollapse_labelledSiblingUnderUnlabelledLauncher_doesNotLabelRepresentative() {
+        // The worker's label names the worker, not the vite row it folds into. (PID-114 review)
+        let output = """
+          4000     1 01:46:38 ??   0.0  4096   npm run dev
+          4001  4000 01:46:38 ??   0.0  4096   node /app/node_modules/.bin/vite
+          4002  4000 01:46:38 ??   0.0  4096   node /app/worker.js
+        """
+        let items = ScanCore.enumerate(elapsedThreshold: 30 * 60, psOutput: output,
+                                       customRules: [CustomRule(substring: "worker.js", label: "Worker")])
+        XCTAssertEqual(items.map(\.pid), [4000])
+        XCTAssertNil(items.first?.customLabel)
+        XCTAssertNotEqual(items.first?.kind, .custom)
+    }
+
     func testEnumerate_disabledKind_hidesLabelledProcess_notCustomOnly() {
         let output = """
           4000     1 01:46:38 ??   0.0  4096   node /app/my-worker.js
