@@ -49,3 +49,9 @@ Open `Pidlyse.xcodeproj` in Xcode, ⌘R to run. App appears in menu bar only (`L
 - If that workflow is unavailable, stop and report before task repo work. Claims and closures are committed repo markers, never Drive edits; do not infer approval.
 - Keep private workflow identifiers out of git; pushes, PRs, merges and deploys require the operator’s explicit approval for this repo.
 <!-- grok-tasknotes:end -->
+
+<!-- brand-casing:start -->
+## Brand casing check
+
+The business is FLAITRON (all capitals) and the framework is flaitron (lowercase), per Fleet HQ's public copy standard §2. Run `uv run --no-project --python '>=3.11' legal/brand-casing-check.py --report-only` from the repo root (stdlib Python 3.11+; report only, reads tracked files outside `.flaitron/`). It lists each standalone name in any other casing by `repo:path:line`, classed `visitor`, `comment` or `other`. Its params file, `legal/brand-casing.json`, exits 2 until `visitor` lists this repo's visitor-copy source paths (files, directories or globs). Without `--report-only` a `visitor` hit exits 1. Only a `brand-casing: fixture` line is exempt. `legal/brand-casing-check.py` is a Fleet HQ deposit, refreshed by its install wave (NAT-677.5): never edit it here. The params file is this repo's.
+<!-- brand-casing:end -->
