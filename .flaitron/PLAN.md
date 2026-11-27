@@ -12,7 +12,7 @@ See [`SPEC.md`](../SPEC.md) for the canonical workflow contract.
 
 ## Medium
 
-- [ ] **PID-107** [moderate]🧩 | respawn-vs-rerun — `RespawnHistory.recording` counts any same-signature process started after a verified kill as a respawn, including the user re-running the same command in a terminal, and `ScanEngine.killability` then swaps that signature's ✕ for the respawner badge for the rest of the session. Count a comeback only when the new process has no TTY (carry `hasTTY` on `RespawnHistory.Observation`), weighing the `nodemon`-in-a-terminal false negative in Discovery; cover it in `RespawnHistoryTests` and `ScanEngineLifecycleTests` and update SPEC.md's respawn paragraph. Surfaced by audit 2026-11-26 (Finding #3, Medium).
+(none)
 
 ## Low
 
@@ -26,6 +26,7 @@ See [`SPEC.md`](../SPEC.md) for the canonical workflow contract.
 
 ## Completed
 
+- [x] **PID-107** [moderate]🧩 | respawn-vs-rerun — Completed 2026-11-26.
 - [x] **PID-105** [moderate]🧩 | protected-path-match — Completed 2026-11-26.
 - [x] **PID-111** [moderate]🧩 | custom-label-keeps-kind — Completed 2026-11-26.
 - [x] **PID-106** [moderate]🧩 | custom-rule-keeps-risk — Completed 2026-11-26.

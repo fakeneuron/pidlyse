@@ -91,8 +91,8 @@ final class ScanEngineLifecycleTests: XCTestCase {
     }
 
     private func item(_ pid: Int32, command: String = "node server.js", tier: RiskTier = .easy,
-                      uid: uid_t? = getuid(), start: Int = 1) -> ProcessItem {
-        ProcessItem(pid: pid, ppid: 1, command: command, elapsed: 3600, tty: "??", kind: .node,
+                      uid: uid_t? = getuid(), start: Int = 1, tty: String = "??") -> ProcessItem {
+        ProcessItem(pid: pid, ppid: 1, command: command, elapsed: 3600, tty: tty, kind: .node,
                     riskTier: tier, cpuPercent: 0, rssKB: 1024,
                     startTime: ProcStartTime(sec: start, usec: 0), uid: uid)
     }
@@ -388,6 +388,33 @@ final class ScanEngineLifecycleTests: XCTestCase {
         XCTAssertTrue(engine.isRespawner(comeback))
         XCTAssertFalse(engine.isSweepable(comeback))
         XCTAssertTrue(engine.sweepableStrays.isEmpty)
+        waitForLoggedCleans(1)
+    }
+
+    /// The same command re-run in a terminal after a verified kill is the user, not
+    /// a supervisor (PID-107). The kill reads `.gone` and the re-run keeps its ✕.
+    func testTerminalRerunAfterKillIsNotARespawn() {
+        let row = item(10, start: 1)
+        let rerun = item(20, start: Int(Date().timeIntervalSince1970) + 60, tty: "ttys003")
+        let source = FakeSource(snapshot([row]), snapshot([rerun]))
+        let engine = makeEngine(source, killer: { _, done in
+            DispatchQueue.main.async { done([10: .confirmed]) }
+        })
+        scanAndWait(engine)
+
+        let reported = expectation(description: "kill reported")
+        var report: KillReport?
+        engine.kill([row]) {
+            report = $0
+            reported.fulfill()
+        }
+        wait(for: [reported], timeout: 5)
+
+        XCTAssertEqual(report?.respawned, 0)
+        XCTAssertEqual(report?.gone, 1)
+        XCTAssertEqual(engine.killPhase(for: row), .gone)
+        XCTAssertFalse(engine.isRespawner(rerun))
+        XCTAssertEqual(engine.killability(rerun), .killable)
         waitForLoggedCleans(1)
     }
 

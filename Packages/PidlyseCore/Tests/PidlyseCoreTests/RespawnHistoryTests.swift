@@ -20,8 +20,9 @@ final class RespawnHistoryTests: XCTestCase {
     }
 
     private func obs(_ pid: Int32, _ start: ProcStartTime?,
-                     _ signature: RespawnHistory.Signature) -> RespawnHistory.Observation {
-        RespawnHistory.Observation(pid: pid, startTime: start, signature: signature)
+                     _ signature: RespawnHistory.Signature,
+                     hasTTY: Bool = false) -> RespawnHistory.Observation {
+        RespawnHistory.Observation(pid: pid, startTime: start, signature: signature, hasTTY: hasTTY)
     }
 
     // MARK: - Signature normalization
@@ -116,6 +117,42 @@ final class RespawnHistoryTests: XCTestCase {
         // The watch stays open: a genuine respawn later still counts.
         h = h.recording([obs(101, t1, s), obs(200, t2, s)], at: now.addingTimeInterval(10))
         XCTAssertEqual(h.respawnCount(for: s), 1)
+    }
+
+    func testRespawn_terminalRerun_isNotCounted() {
+        // The user killed it, then re-ran the same command in a terminal. That
+        // comeback has a controlling TTY, so it isn't a supervisor restart (PID-107).
+        let s = sig("npm run dev", "~/code/bidviz")
+        var h = RespawnHistory()
+        h = h.recordingKill(signature: s, pid: 100, startTime: t1, at: now)
+        h = h.recording([obs(200, t2, s, hasTTY: true)], at: now.addingTimeInterval(5))
+        XCTAssertFalse(h.isRespawner(s))
+        XCTAssertFalse(h.didRespawn(pid: 100, startTime: t1))
+    }
+
+    func testRespawn_terminalRerun_leavesTheWatchOpenAndUnclaimed() {
+        // A TTY comeback fails the match outright. It neither consumes the watch
+        // nor is claimed, so a real TTY-less restart in the window still counts.
+        let s = sig("npm run dev", "~/code/bidviz")
+        var h = RespawnHistory()
+        h = h.recordingKill(signature: s, pid: 100, startTime: t1, at: now)
+        h = h.recording([obs(200, t2, s, hasTTY: true)], at: now.addingTimeInterval(5))
+        h = h.recording([obs(200, t2, s, hasTTY: true), obs(300, t3, s)],
+                        at: now.addingTimeInterval(15))
+        XCTAssertTrue(h.didRespawn(pid: 100, startTime: t1))
+        XCTAssertEqual(h.respawnCount(for: s), 1)
+    }
+
+    func testRespawn_terminalRerunThatLosesItsTTY_isStillNotCounted() {
+        // The re-run gets backgrounded and its tab is closed, so a later scan sees
+        // the same identity with tty `??`. It was claimed as a re-run, so it stays one.
+        let s = sig("npm run dev", "~/code/bidviz")
+        var h = RespawnHistory()
+        h = h.recordingKill(signature: s, pid: 100, startTime: t1, at: now)
+        h = h.recording([obs(200, t2, s, hasTTY: true)], at: now.addingTimeInterval(5))
+        h = h.recording([obs(200, t2, s)], at: now.addingTimeInterval(15))
+        XCTAssertFalse(h.isRespawner(s))
+        XCTAssertFalse(h.didRespawn(pid: 100, startTime: t1))
     }
 
     func testRespawn_unknownStartTime_isNotCounted() {

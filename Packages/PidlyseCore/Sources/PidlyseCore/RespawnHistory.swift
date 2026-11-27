@@ -6,7 +6,8 @@ import Foundation
 ///
 /// A kill that `KillCore` verified as a real death arms a watch for that killed
 /// identity, carrying its **command signature**. If a later scan surfaces the same
-/// signature under a different identity while the watch is open, that's a respawn:
+/// signature under a different identity, with no controlling terminal (PID-107),
+/// while the watch is open, that's a respawn:
 /// something restarted it (a parent supervisor, launchd, a Docker restart policy),
 /// so killing it again would be a dead end. Watches are per killed identity
 /// (PID-069): one armed kill can produce at most one respawn — the watch is
@@ -80,11 +81,16 @@ public struct RespawnHistory: Equatable {
         public let pid: Int32
         public let startTime: ProcStartTime?
         public let signature: Signature
+        /// Whether the process has a controlling terminal (`ProcessItem.hasTTY`). A
+        /// terminal-attached comeback is the user re-running the command, not a
+        /// supervisor restarting it, so it never answers a watch (PID-107).
+        public let hasTTY: Bool
 
-        public init(pid: Int32, startTime: ProcStartTime?, signature: Signature) {
+        public init(pid: Int32, startTime: ProcStartTime?, signature: Signature, hasTTY: Bool) {
             self.pid = pid
             self.startTime = startTime
             self.signature = signature
+            self.hasTTY = hasTTY
         }
     }
 
@@ -171,10 +177,19 @@ public struct RespawnHistory: Equatable {
             }
             // A same-signature process already running at kill time is a sibling
             // (two identical `node server.js` in one repo), not a respawn. One with
-            // no start time can't be placed, so it doesn't count either.
+            // no start time can't be placed, so it doesn't count either. Nor does a
+            // terminal-attached one: that's the user re-running the command (PID-107).
+            // It doesn't consume the watch, but its identity is claimed, so it can't
+            // count later after losing its terminal (backgrounded, tab closed).
+            for rerun in observations where rerun.hasTTY && rerun.signature == watch.signature {
+                guard let startTime = rerun.startTime,
+                      Self.date(of: startTime) >= watch.killedAt else { continue }
+                copy.claimed[Identity(pid: rerun.pid, startTime: startTime)] = Self.date(of: startTime)
+            }
             let respawn = observations.first {
                 let identity = Identity(pid: $0.pid, startTime: $0.startTime)
                 return $0.signature == watch.signature
+                    && !$0.hasTTY
                     && identity != watch.identity
                     && copy.claimed[identity] == nil
                     && $0.startTime.map { Self.date(of: $0) >= watch.killedAt } == true

@@ -649,7 +649,8 @@ final class ScanEngine: ObservableObject {
         respawnHistory = respawnHistory.recording(items.map {
             RespawnHistory.Observation(pid: $0.pid,
                                        startTime: $0.startTime,
-                                       signature: signature(for: $0))
+                                       signature: signature(for: $0),
+                                       hasTTY: $0.hasTTY)
         }, at: Date())
     }
 
