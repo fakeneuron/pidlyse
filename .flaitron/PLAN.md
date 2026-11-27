@@ -12,13 +12,17 @@ See [`SPEC.md`](../SPEC.md) for the canonical workflow contract.
 
 ## Medium
 
-(none)
+- [ ] **PID-113** [moderate]🧩 | tty-respawn-blind — TTY comebacks skip respawn detection (`RespawnHistory.swift:183`), so a supervisor restarting a server on a tty never sets `isRespawner` and Clean all keeps killing it. Unverified; from [[PID-112]] review.
+
+- [ ] **PID-114** [moderate]🧩 | launcher-label-lost — A custom label on a launcher parent (`npx foo = My Tool`) is lost when its child folds in (`ScanCore.swift:252` launcher shortcut runs before the label check). Unverified; from [[PID-112]] review.
 
 ## Low
 
 - [ ] **PID-092** [light] | readme-screenshots — Re-record `docs/screenshots/popover.png` and `clean-all.gif`: both date from 2026-07-03 and show the pre-[[PID-EPIC-086]] popover (PID-titled rows, kind groups, a Needs review section). Operator-recorded; refresh the alt text if the framing changes. From [[PID-086.N]] audit.
 
 - [ ] **PID-110** [light]🔧 | release-gitleaks — `release.yml` runs no secret scan, unlike `test.yml`'s gitleaks step, so a `v*` tag on a commit that skipped `test.yml` publishes a DMG unscanned. Add the same gitleaks step ahead of `make build-release`. Surfaced by [[PID-108]]'s External review.
+
+- [ ] **PID-115** [moderate]🧩 | disabled-kind-hides-rule — Unchecking a built-in kind silently hides custom-rule matches of that kind (`ScanCore.swift:218`). Decide if intended; else let explicit rules bypass `disabledKinds`. From [[PID-112]] review.
 
 ## Future Opportunities
 
