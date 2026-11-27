@@ -17,9 +17,9 @@ See [`SPEC.md`](../SPEC.md) for the canonical workflow contract.
 
 ## Low
 
-- [ ] **PID-108** [light]🔧 [unattended] | release-test-gate — `.github/workflows/release.yml` builds and publishes the DMG on a `v*` tag without running either test suite, so a tag on an untested commit ships. Add `make test-app` and `swift test --package-path Packages/PidlyseCore` steps ahead of `make build-release`, matching `test.yml`. Surfaced by audit 2026-11-26 (Finding #4, Low).
-
 - [ ] **PID-092** [light] | readme-screenshots — Re-record `docs/screenshots/popover.png` and `clean-all.gif`: both date from 2026-07-03 and show the pre-[[PID-EPIC-086]] popover (PID-titled rows, kind groups, a Needs review section). Operator-recorded; refresh the alt text if the framing changes. From [[PID-086.N]] audit.
+
+- [ ] **PID-110** [light]🔧 | release-gitleaks — `release.yml` runs no secret scan, unlike `test.yml`'s gitleaks step, so a `v*` tag on a commit that skipped `test.yml` publishes a DMG unscanned. Add the same gitleaks step ahead of `make build-release`. Surfaced by [[PID-108]]'s External review.
 
 ## Future Opportunities
 
@@ -27,6 +27,7 @@ See [`SPEC.md`](../SPEC.md) for the canonical workflow contract.
 
 ## Completed
 
+- [x] **PID-108** [light]🔧 [unattended] | release-test-gate — Completed 2026-11-26.
 - [x] **PID-109** [light] | settings-copy-drift — Two Settings captions predated the stray-first popover: Notifications now says it alerts on likely strays not seen earlier this session (`ScanEngine.newStrays`), and Protected projects says protect / un-protect lives in a row's right-click menu (no 🔒 button, no Safe section). Surfaced by audit 2026-11-26 (Finding #5, Medium), fixed inline.
 - [x] **CORE-001** [moderate] | grok-block-adoption — Completed 2026-11-10.
 - [x] **PID-104** [light] [unattended] | port-registry-citation — Completed 2026-11-10.

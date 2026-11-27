@@ -13,6 +13,10 @@ jobs:
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+      - name: Run app test suite
+        run: make test-app
+      - name: Run PidlyseCore tests
+        run: swift test --package-path Packages/PidlyseCore
       - name: Build Release app
         run: make build-release
       - name: Package DMG
