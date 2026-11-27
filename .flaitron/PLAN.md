@@ -12,8 +12,6 @@ See [`SPEC.md`](../SPEC.md) for the canonical workflow contract.
 
 ## Medium
 
-- [ ] **PID-113** [moderate]🧩 | tty-respawn-blind — TTY comebacks skip respawn detection (`RespawnHistory.swift:183`), so a supervisor restarting a server on a tty never sets `isRespawner` and Clean all keeps killing it. Unverified; from [[PID-112]] review.
-
 - [ ] **PID-114** [moderate]🧩 | launcher-label-lost — A custom label on a launcher parent (`npx foo = My Tool`) is lost when its child folds in (`ScanCore.swift:252` launcher shortcut runs before the label check). Unverified; from [[PID-112]] review.
 
 ## Low
@@ -28,6 +26,7 @@ See [`SPEC.md`](../SPEC.md) for the canonical workflow contract.
 
 ## Completed
 
+- [x] **PID-113** [moderate]🧩 | tty-respawn-blind — Completed 2026-11-27.
 - [x] **PID-110** [light]🔧 | release-gitleaks — `release.yml` now runs the same pinned, checksum-verified gitleaks step as `test.yml` right after checkout, ahead of the tests and `make build-release`; no tasknote. Completed 2026-11-27.
 - [x] **PID-112** [moderate]🧩 | unprotect-removes-parent — Completed 2026-11-27.
 - [x] **PID-107** [moderate]🧩 | respawn-vs-rerun — Completed 2026-11-26.
