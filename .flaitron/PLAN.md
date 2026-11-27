@@ -18,14 +18,13 @@ See [`SPEC.md`](../SPEC.md) for the canonical workflow contract.
 
 - [ ] **PID-092** [light] | readme-screenshots — Re-record `docs/screenshots/popover.png` and `clean-all.gif`: both date from 2026-07-03 and show the pre-[[PID-EPIC-086]] popover (PID-titled rows, kind groups, a Needs review section). Operator-recorded; refresh the alt text if the framing changes. From [[PID-086.N]] audit.
 
-- [ ] **PID-115** [moderate]🧩 | disabled-kind-hides-rule — Unchecking a built-in kind silently hides custom-rule matches of that kind (`ScanCore.swift:218`). Decide if intended; else let explicit rules bypass `disabledKinds`. From [[PID-112]] review.
-
 ## Future Opportunities
 
 - [ ] **PID-030** [medium]🧠 | notarize-and-sign — Replace ad-hoc signing with Developer ID + Apple notarization + stapling (and the Hardened Runtime entitlement notarization requires). Removes the Gatekeeper "Apple could not verify…" warning on the public download. **Deferred 2026-06-28** — gated on $99/yr Apple Developer Program enrollment (operator opted to defer). Until then the public-trust story rests on the public source + SHA-256 checksum (shipped via `make dmg` + release.yml) + the honest right-click→Open install note in the README "Security" section. (Confirmed home for the no-sandbox / Hardened-Runtime posture by the [[PID-EPIC-35]] security sweep — F3/F4 folded here, no duplicate child filed.)
 
 ## Completed
 
+- [x] **PID-115** [moderate]🧩 | disabled-kind-hides-rule — Completed 2026-11-27.
 - [x] **PID-114** [moderate]🧩 | launcher-label-lost — Completed 2026-11-27.
 - [x] **PID-113** [moderate]🧩 | tty-respawn-blind — Completed 2026-11-27.
 - [x] **PID-110** [light]🔧 | release-gitleaks — `release.yml` now runs the same pinned, checksum-verified gitleaks step as `test.yml` right after checkout, ahead of the tests and `make build-release`; no tasknote. Completed 2026-11-27.

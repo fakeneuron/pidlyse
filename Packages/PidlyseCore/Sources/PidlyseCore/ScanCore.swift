@@ -19,7 +19,8 @@ public enum ScanCore {
     /// of an answer (PID-093), so the classifier demotes every easy row; the live
     /// query reports the same fact itself when it gets no answer.
     /// Items whose command args contain any `ignoredNames` entry, that `dismissed`
-    /// names (`isDismissed`), or whose `detectedKind` is in `disabledKinds`, are dropped.
+    /// names (`isDismissed`), or whose `detectedKind` is in `disabledKinds` (unless a
+    /// custom rule matched it), are dropped.
     public static func enumerate(elapsedThreshold: TimeInterval = defaultElapsedThreshold,
                                  psOutput: String? = nil,
                                  registeredPIDs: Set<Int32>? = nil,
@@ -52,10 +53,17 @@ public enum ScanCore {
         // Disabled kinds filter per process, *before* the collapse, so a process of a
         // disabled kind is neither hidden inside a visible group (and killed with it)
         // nor hides the enabled members beneath it. (PID-62.4) Keyed on the detected
-        // kind, so a custom label doesn't exempt a process of a disabled kind; a
-        // custom-only match has none and is never filtered. (PID-111)
+        // kind (PID-111), but an explicit custom-rule match is never filtered: the
+        // rule is the narrower intent, and its tier still folds in the built-in
+        // kind's (PID-106), so showing it costs no kill-safety. Its tree comes with
+        // it: a process that would fold into a labelled row is kept too, so the row
+        // never kills only part of what it stands for. (PID-115)
         if !disabledKinds.isEmpty {
-            all = all.filter { item in item.detectedKind.map { !disabledKinds.contains($0) } ?? true }
+            let byPID = Dictionary(all.map { ($0.pid, $0) }, uniquingKeysWith: { first, _ in first })
+            all = all.filter { item in
+                item.detectedKind.map { !disabledKinds.contains($0) } ?? true
+                    || foldsIntoLabelledRow(item, byPID: byPID)
+            }
         }
         let collapsed = collapseTrees(all)
         // Dismissals apply to whole rows, so they filter *after* the collapse: a
@@ -161,6 +169,22 @@ public enum ScanCore {
             if consumed.contains(item.pid) { return nil }
             return item
         }
+    }
+
+    /// Whether `item` carries a custom label, or links up (via `belongsWithParent`,
+    /// within `byPID`) to a process that does — i.e. it is, or would fold into, a
+    /// labelled row. Docker never groups, so only a labelled Docker item itself counts.
+    /// (PID-115)
+    private static func foldsIntoLabelledRow(_ item: ProcessItem, byPID: [Int32: ProcessItem]) -> Bool {
+        var current = item
+        var seen: Set<Int32> = []
+        while current.customLabel == nil {
+            guard current.detectedKind != .docker, seen.insert(current.pid).inserted,
+                  let parent = byPID[current.ppid], parent.detectedKind != .docker,
+                  belongsWithParent(current, parent) else { return false }
+            current = parent
+        }
+        return true
     }
 
     /// Whether a scanned `child` folds into its scanned `parent`'s row. Being in the

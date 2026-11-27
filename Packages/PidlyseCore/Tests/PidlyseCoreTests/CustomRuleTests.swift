@@ -219,15 +219,19 @@ final class CustomRuleTests: XCTestCase {
         XCTAssertNotEqual(items.first?.kind, .custom)
     }
 
-    func testEnumerate_disabledKind_hidesLabelledProcess_notCustomOnly() {
+    func testEnumerate_disabledKind_keepsLabelledProcess_hidesUnlabelled() {
         let output = """
           4000     1 01:46:38 ??   0.0  4096   node /app/my-worker.js
           4001     1 01:46:38 ??   0.0  4096   /opt/app/my-daemon --serve
+          4002     1 01:46:38 ??   0.0  4096   node /app/other.js
         """
         let items = ScanCore.enumerate(elapsedThreshold: 30 * 60, psOutput: output, disabledKinds: [.node],
                                        customRules: [CustomRule(substring: "my-worker", label: "My Worker"),
                                                      CustomRule(substring: "my-daemon", label: "My Daemon")])
-        XCTAssertEqual(items.map(\.pid), [4001])
+        XCTAssertEqual(items.map(\.pid), [4000, 4001])
+        // The rule wins over the toggle, but the built-in tier still applies. (PID-106, PID-115)
+        XCTAssertEqual(items.first?.detectedKind, .node)
+        XCTAssertEqual(items.first?.riskTier, .high)
     }
 
     func testEnumerate_customRules_empty_noCustomMatches() {

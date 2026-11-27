@@ -188,6 +188,21 @@ final class ScanCoreTreeCollapseTests: XCTestCase {
         XCTAssertEqual(items.first?.kind, .vite)
     }
 
+    func testEnumerate_disabledKind_labelledRoot_keepsWholeTree() {
+        // A custom rule beats an unchecked kind, and its tree comes with it: the
+        // same-kind child still folds in, so the row's kill set is complete. (PID-115)
+        let output = """
+          100     1 14:55:40 ttys000 0.0 336 node /x/node_modules/.bin/next dev
+          101   100 14:55:40 ttys000 0.0 80 next-server (v14.2.3)
+          200     1 14:55:40 ttys000 0.0 80 next-server (v14.2.3)
+        """
+        let items = ScanCore.enumerate(elapsedThreshold: 30 * 60, psOutput: output, disabledKinds: [.nextjs],
+                                       customRules: [CustomRule(substring: "next dev", label: "My Site")])
+        XCTAssertEqual(items.map { $0.pid }, [100])
+        XCTAssertEqual(items.first?.customLabel, "My Site")
+        XCTAssertEqual(items.first?.members.map { $0.pid }, [101])
+    }
+
     func testEnumerate_dismissedRoot_dropsWholeGroup() {
         // Dismissal filters after the collapse, so the child doesn't resurface alone.
         let output = """
