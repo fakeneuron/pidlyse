@@ -11,14 +11,19 @@ exempt; a backticked mention of the marker is prose naming it, not a mark.
 
 Params: legal/brand-casing.json, {"schema": 1, "visitor": [...]}, lists the paths
 that hold visitor copy: a file, a directory (everything under it) or a glob, where *
-also crosses /; one that matches no tracked file is an error. Every tracked text file
-is read except under .flaitron/; build output is not, so visitor text is checked at
-its source. Each hit
-prints as CLASS repo:path:line: text, where CLASS is
+also crosses /, relative to the repo root; one that matches no tracked file, or that
+names the root itself (".", "./"), every file ("*", "**") or an absolute path, is an
+error. Every tracked text file is read except under .flaitron/; build output is not,
+so visitor text is checked at its source. Each hit prints as CLASS repo:path:line:
+text, where CLASS is
   visitor  in a visitor path and not a comment: fails unless --report-only
   comment  in a visitor path, inside a comment of the file's type (// and /* */ in
            JS, TS and CSS; # in Python, shell, YAML and TOML; <!-- --> in HTML and
-           Markdown; both kinds in Astro, Vue and Svelte); other file types have none
+           Markdown; both kinds in Astro, Vue and Svelte); other file types have none.
+           An opener inside a quoted string is text, not a comment: '...' and "..."
+           in every type but HTML and Markdown, `...` too in the JS-like ones. A
+           quote opens a string only after a non-word character, and a string ends
+           at its line, so a later line never depends on an earlier quote
   other    anywhere else (docs, agent files, tests, config): listed, never failed
 
 Exit 0 on PASS (and on any result under --report-only), 1 on a visitor hit, 2 on a
@@ -28,6 +33,7 @@ usage, params or git error.
 import argparse
 import fnmatch
 import json
+import posixpath
 import re
 import subprocess
 import sys
@@ -45,6 +51,11 @@ HTML = (".html", ".htm", ".xml", ".svg", ".md", ".mdx", ".markdown")
 MIXED = (".astro", ".vue", ".svelte")  # markup with script blocks
 HASH_NAMES = frozenset({"Makefile", "justfile", "Dockerfile"})
 BLOCKS = {"/*": "*/", "<!--": "-->"}
+# A quote opens a string only where no word character sits before it, so an
+# apostrophe in prose (Don't) is text. A string ends at its line, so one stray quote
+# can never change how a later line reads.
+JS_QUOTE = re.compile(r"(?<!\w)['\"`]")
+HASH_QUOTE = re.compile(r"(?<!\w)['\"]")
 LINE_SLASH = re.compile(r"(?<![:\w])//")  # not the // of a URL
 LINE_HASH = re.compile(r"(?:^|(?<=\s))#")
 SKIPPED = (".flaitron/",)
@@ -65,7 +76,7 @@ class Hit:
 
 
 def load_params(path: Path) -> tuple[str, ...]:
-    """The visitor patterns, with any leading ./ dropped."""
+    """The visitor patterns, normalized (a leading ./ dropped)."""
     try:
         data = json.loads(path.read_text(encoding="utf-8"))
     except FileNotFoundError:
@@ -81,7 +92,15 @@ def load_params(path: Path) -> tuple[str, ...]:
         raise ParamsError(f"{path}: visitor must be a list of paths")
     if not visitor:
         raise ParamsError(f"{path}: visitor is empty; name the paths that hold visitor copy")
-    return tuple(p.removeprefix("./") for p in visitor)
+    patterns = tuple(posixpath.normpath(p) for p in visitor)
+    for raw, pattern in zip(visitor, patterns, strict=True):
+        if pattern.startswith("/") or not pattern.strip("*/."):
+            raise ParamsError(
+                f"{path}: visitor path {raw!r} is the repo root, every file or an"
+                " absolute path; name the files, directories or globs that hold"
+                " visitor copy, relative to the repo root"
+            )
+    return patterns
 
 
 def is_visitor(path: str, patterns: tuple[str, ...]) -> bool:
@@ -96,23 +115,46 @@ def hits(line: str) -> list[str]:
     return [m.group(0) for m in STANDALONE.finditer(line) if m.group(0) not in ALLOWED]
 
 
-def syntax(path: str) -> tuple[tuple[str, ...], re.Pattern[str] | None]:
-    """The block-comment openers and the line-comment pattern for a file type."""
+@dataclass(frozen=True)
+class Syntax:
+    """A file type's block-comment openers, line-comment and string-quote patterns,
+    and the quotes in which a backslash escapes nothing (shell and YAML '...')."""
+
+    opens: tuple[str, ...] = ()
+    comment: re.Pattern[str] | None = None
+    quote: re.Pattern[str] | None = None
+    raw: str = ""
+
+
+def syntax(path: str) -> Syntax:
     name = Path(path).name
     suffix = Path(path).suffix.lower()
     if suffix in SLASH:
-        return ("/*",), LINE_SLASH
+        return Syntax(("/*",), LINE_SLASH, JS_QUOTE)
     if suffix in MIXED:
-        return ("/*", "<!--"), LINE_SLASH
+        return Syntax(("/*", "<!--"), LINE_SLASH, JS_QUOTE)
     if suffix in HTML:
-        return ("<!--",), None
+        return Syntax(("<!--",))
     if suffix in HASH or name in HASH_NAMES or (name.startswith(".") and name.endswith("ignore")):
-        return (), LINE_HASH
-    return (), None
+        return Syntax(comment=LINE_HASH, quote=HASH_QUOTE, raw="'")
+    return Syntax()
 
 
-def visible(line: str, opens: tuple[str, ...], comment, open_: str | None):
-    """The line with its comments blanked, and the block comment still open after it."""
+def _closing(line: str, quote: str, i: int, escaped: bool) -> int:
+    """The index just past the string's closing `quote` at or after i, else the line end."""
+    while (at := line.find(quote, i)) >= 0:
+        escapes = len(line[i:at]) - len(line[i:at].rstrip("\\"))
+        if not escaped or escapes % 2 == 0:
+            return at + 1
+        i = at + 1
+    return len(line)
+
+
+def visible(line: str, lang: Syntax, open_: str | None):
+    """The line with its comments blanked, and the block comment still open after it.
+
+    Text inside a quoted string is kept, so a comment opener there is not one.
+    """
     out, i = [], 0
     while i < len(line):
         if open_:
@@ -122,13 +164,20 @@ def visible(line: str, opens: tuple[str, ...], comment, open_: str | None):
             out.append(" ")
             i, open_ = end + len(BLOCKS[open_]), None
             continue
-        starts = [(at, o) for o in opens if (at := line.find(o, i)) >= 0]
-        if comment and (m := comment.search(line, i)):
+        starts = [(at, o) for o in lang.opens if (at := line.find(o, i)) >= 0]
+        if lang.comment and (m := lang.comment.search(line, i)):
             starts.append((m.start(), "line"))
+        if lang.quote and (m := lang.quote.search(line, i)):
+            starts.append((m.start(), "quote"))
         if not starts:
             out.append(line[i:])
             break
         at, opener = min(starts)
+        if opener == "quote":
+            end = _closing(line, line[at], at + 1, line[at] not in lang.raw)
+            out.append(line[i:end])
+            i = end
+            continue
         out.append(line[i:at])
         if opener == "line":
             break
@@ -174,10 +223,10 @@ def scan(repo: Path, visitor: tuple[str, ...]) -> list[Hit]:
         except OSError as exc:
             raise ParamsError(f"{path}: unreadable ({exc.strerror or exc})") from None
         in_visitor = is_visitor(path, visitor)
-        opens, comment = syntax(path)
+        lang = syntax(path)
         open_ = None
         for number, line in enumerate(text.split("\n"), start=1):
-            code, open_ = visible(line, opens, comment, open_)
+            code, open_ = visible(line, lang, open_)
             if not hits(line) or FIXTURE.search(line):
                 continue
             kind = "other" if not in_visitor else "visitor" if hits(code) else "comment"
