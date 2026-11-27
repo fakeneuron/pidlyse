@@ -86,7 +86,7 @@ struct SettingsView: View {
             }
             Section("Notifications") {
                 Toggle("Alert on new strays", isOn: $engine.notificationsEnabled)
-                Text("Shows a system notification when a background scan detects processes not seen in the previous scan.")
+                Text("Shows a system notification when a scan finds a likely stray not seen earlier this session.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
@@ -124,7 +124,7 @@ struct SettingsView: View {
                 TextEditor(text: protectedProjectsText)
                     .font(.system(.body, design: .monospaced))
                     .frame(minHeight: 80)
-                Text("One project path per line — processes whose working directory is under that tree are kept out of \u{201C}Clean all\u{201D} (still listed and individually killable). Add or remove with the 🔒 button on a Safe row.")
+                Text("One project path per line — processes whose working directory is under that tree are kept out of \u{201C}Clean all\u{201D} (still listed and individually killable). Add or remove from a row's right-click menu.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }

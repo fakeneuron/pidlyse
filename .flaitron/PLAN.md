@@ -8,9 +8,16 @@ See [`SPEC.md`](../SPEC.md) for the canonical workflow contract.
 
 ## High
 
+- [ ] **PID-105** [moderate]🧩 | protected-path-match — Protected-project entries are compared as raw strings against the scan's `~`-abbreviated cwd (`ScanPipeline.isProtected` → `CwdResolver.isUnderPrefix`), so an entry written as an absolute `/Users/…/code/x` path, or in a different letter case than the cwd `lsof` reports, protects nothing and "Clean all" sweeps that project. Canonicalize both sides once in core (expand `~`, `realpath(3)` for on-disk case) for protected entries and scoped `@` ignores, name the accepted forms in the Settings caption, and add absolute-path and case cases to `ScanPipelineTests`. Surfaced by audit 2026-11-26 (Finding #1, Critical).
+- [ ] **PID-106** [moderate]🧩 | custom-rule-keeps-risk — A custom rule relabels its match to `.custom`, whose fixed `.moderate` tier replaces a built-in `.high` (`node`, `uvicorn`, `docker`, LLM server), so labelling a long-running `node` server makes it sweepable by "Clean all" once it reads as a stray. In `ScanCore.makeItem` keep the more cautious of `.moderate` and the built-in kind's tier (the label changes, the kill-safety doesn't); add a `CustomRuleTests` case pinning a `node` match at `.high` and outside `ScanPipeline.isSweepable`; drop the stale "always Needs Review / never auto-killable" wording from the Settings caption, README §Features, SPEC.md (§Classification, file map) and the `ScanEngine.customRules` doc. Surfaced by audit 2026-11-26 (Finding #2, Critical).
+
 ## Medium
 
+- [ ] **PID-107** [moderate]🧩 | respawn-vs-rerun — `RespawnHistory.recording` counts any same-signature process started after a verified kill as a respawn, including the user re-running the same command in a terminal, and `ScanEngine.killability` then swaps that signature's ✕ for the respawner badge for the rest of the session. Count a comeback only when the new process has no TTY (carry `hasTTY` on `RespawnHistory.Observation`), weighing the `nodemon`-in-a-terminal false negative in Discovery; cover it in `RespawnHistoryTests` and `ScanEngineLifecycleTests` and update SPEC.md's respawn paragraph. Surfaced by audit 2026-11-26 (Finding #3, Medium).
+
 ## Low
+
+- [ ] **PID-108** [light]🔧 [unattended] | release-test-gate — `.github/workflows/release.yml` builds and publishes the DMG on a `v*` tag without running either test suite, so a tag on an untested commit ships. Add `make test-app` and `swift test --package-path Packages/PidlyseCore` steps ahead of `make build-release`, matching `test.yml`. Surfaced by audit 2026-11-26 (Finding #4, Low).
 
 - [ ] **PID-092** [light] | readme-screenshots — Re-record `docs/screenshots/popover.png` and `clean-all.gif`: both date from 2026-07-03 and show the pre-[[PID-EPIC-086]] popover (PID-titled rows, kind groups, a Needs review section). Operator-recorded; refresh the alt text if the framing changes. From [[PID-086.N]] audit.
 
@@ -20,6 +27,7 @@ See [`SPEC.md`](../SPEC.md) for the canonical workflow contract.
 
 ## Completed
 
+- [x] **PID-109** [light] | settings-copy-drift — Two Settings captions predated the stray-first popover: Notifications now says it alerts on likely strays not seen earlier this session (`ScanEngine.newStrays`), and Protected projects says protect / un-protect lives in a row's right-click menu (no 🔒 button, no Safe section). Surfaced by audit 2026-11-26 (Finding #5, Medium), fixed inline.
 - [x] **CORE-001** [moderate] | grok-block-adoption — Completed 2026-11-10.
 - [x] **PID-104** [light] [unattended] | port-registry-citation — Completed 2026-11-10.
 - [x] **PID-103** [moderate] | scan-now-dismissals-and-url-seam — Completed 2026-11-05.
