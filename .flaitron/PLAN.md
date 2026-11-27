@@ -9,7 +9,6 @@ See [`SPEC.md`](../SPEC.md) for the canonical workflow contract.
 ## High
 
 - [ ] **PID-105** [moderate]🧩 | protected-path-match — Protected-project entries are compared as raw strings against the scan's `~`-abbreviated cwd (`ScanPipeline.isProtected` → `CwdResolver.isUnderPrefix`), so an entry written as an absolute `/Users/…/code/x` path, or in a different letter case than the cwd `lsof` reports, protects nothing and "Clean all" sweeps that project. Canonicalize both sides once in core (expand `~`, `realpath(3)` for on-disk case) for protected entries and scoped `@` ignores, name the accepted forms in the Settings caption, and add absolute-path and case cases to `ScanPipelineTests`. Surfaced by audit 2026-11-26 (Finding #1, Critical).
-- [ ] **PID-111** [moderate]🧩 | custom-label-keeps-kind — A custom label hides the built-in kind from kind-keyed rules: `StrayVerdict.isSessionTooling` (a labelled MCP server can be swept mid-session), `ScanCore.collapseTrees` (folds `.custom` pairs across rules), `disabledKinds`. Keep the detected kind on `ProcessItem` and key those on it; test each. Found in PID-106 review.
 
 ## Medium
 
@@ -27,6 +26,7 @@ See [`SPEC.md`](../SPEC.md) for the canonical workflow contract.
 
 ## Completed
 
+- [x] **PID-111** [moderate]🧩 | custom-label-keeps-kind — Completed 2026-11-26.
 - [x] **PID-106** [moderate]🧩 | custom-rule-keeps-risk — Completed 2026-11-26.
 - [x] **PID-108** [light]🔧 [unattended] | release-test-gate — Completed 2026-11-26.
 - [x] **PID-109** [light] | settings-copy-drift — Two Settings captions predated the stray-first popover: Notifications now says it alerts on likely strays not seen earlier this session (`ScanEngine.newStrays`), and Protected projects says protect / un-protect lives in a row's right-click menu (no 🔒 button, no Safe section). Surfaced by audit 2026-11-26 (Finding #5, Medium), fixed inline.

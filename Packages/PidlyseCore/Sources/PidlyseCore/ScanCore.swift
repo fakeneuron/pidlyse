@@ -19,7 +19,7 @@ public enum ScanCore {
     /// of an answer (PID-093), so the classifier demotes every easy row; the live
     /// query reports the same fact itself when it gets no answer.
     /// Items whose command args contain any `ignoredNames` entry, that `dismissed`
-    /// names (`isDismissed`), or whose `kind` is in `disabledKinds`, are dropped.
+    /// names (`isDismissed`), or whose `detectedKind` is in `disabledKinds`, are dropped.
     public static func enumerate(elapsedThreshold: TimeInterval = defaultElapsedThreshold,
                                  psOutput: String? = nil,
                                  registeredPIDs: Set<Int32>? = nil,
@@ -51,9 +51,11 @@ public enum ScanCore {
         }
         // Disabled kinds filter per process, *before* the collapse, so a process of a
         // disabled kind is neither hidden inside a visible group (and killed with it)
-        // nor hides the enabled members beneath it. (PID-62.4)
+        // nor hides the enabled members beneath it. (PID-62.4) Keyed on the detected
+        // kind, so a custom label doesn't exempt a process of a disabled kind; a
+        // custom-only match has none and is never filtered. (PID-111)
         if !disabledKinds.isEmpty {
-            all = all.filter { !disabledKinds.contains($0.kind) }
+            all = all.filter { item in item.detectedKind.map { !disabledKinds.contains($0) } ?? true }
         }
         let collapsed = collapseTrees(all)
         // Dismissals apply to whole rows, so they filter *after* the collapse: a
@@ -108,7 +110,7 @@ public enum ScanCore {
     /// an unscanned or unrelated process stays separate rows. Docker processes never
     /// group (the daemon tree is Docker Desktop's to manage).
     public static func collapseTrees(_ items: [ProcessItem]) -> [ProcessItem] {
-        let groupable = items.filter { $0.kind != .docker }
+        let groupable = items.filter { $0.detectedKind != .docker }
         let byPID = Dictionary(groupable.map { ($0.pid, $0) }, uniquingKeysWith: { first, _ in first })
         let linked = groupable.filter { child in
             byPID[child.ppid].map { belongsWithParent(child, $0) } ?? false
@@ -139,7 +141,8 @@ public enum ScanCore {
                 cpuPercent: all.reduce(0) { $0 + $1.cpuPercent },
                 rssKB: all.reduce(0) { $0 + $1.rssKB },
                 startTime: root.startTime, customLabel: representative.customLabel,
-                uid: root.uid, members: members, argv: representative.argv)
+                uid: root.uid, members: members, argv: representative.argv,
+                detectedKind: representative.detectedKind)
         }
         return items.compactMap { item in
             if let group = groupByRootPID[item.pid] { return group }
@@ -158,11 +161,19 @@ public enum ScanCore {
     /// - the child is a Chrome helper, i.e. the browser brood of whatever drives it;
     /// - the child is a generic `.node` worker of a framework parent (turbopack's
     ///   `pool_entry` under `next-server`) — never the reverse.
+    ///
+    /// Kinds are the detected built-in ones, so a custom label never links two
+    /// unrelated processes; a labelled child folds into a non-launcher parent only
+    /// when the parent carries the same label, so the label is never hidden inside
+    /// another row, and two custom-only matches (no built-in kind) link only under
+    /// the same rule. (PID-111)
     private static func belongsWithParent(_ child: ProcessItem, _ parent: ProcessItem) -> Bool {
         if isLauncher(parent.command) { return true }
-        if child.kind == parent.kind { return true }
-        if child.kind == .chromeHelper { return true }
-        return child.kind == .node && parent.kind != .node
+        if child.customLabel != nil, child.customLabel != parent.customLabel { return false }
+        guard let childKind = child.detectedKind else { return parent.detectedKind == nil }
+        if childKind == parent.detectedKind { return true }
+        if childKind == .chromeHelper { return true }
+        return childKind == .node && parent.detectedKind != .node
     }
 
     /// True when `command` only launches the process that does the real work — an
@@ -261,7 +272,8 @@ public enum ScanCore {
         return ProcessItem(pid: p.pid, ppid: p.ppid, command: p.args,
                            elapsed: elapsed, tty: p.tty, kind: kind, riskTier: tier,
                            cpuPercent: cpuPercent, rssKB: rssKB, startTime: startTime,
-                           customLabel: customLabel, uid: uid, argv: argv)
+                           customLabel: customLabel, uid: uid, argv: argv,
+                           detectedKind: builtinKind)
     }
 
     // MARK: - Scoped ignores (PID-54.4)

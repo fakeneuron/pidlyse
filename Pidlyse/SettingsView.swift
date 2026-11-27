@@ -134,7 +134,7 @@ struct SettingsView: View {
                 ForEach(ProcessKind.allCases.filter { $0 != .custom }, id: \.rawValue) { kind in
                     Toggle(kind.label, isOn: kindEnabled(kind))
                 }
-                Text("Unchecked kinds are skipped during scans — like Ignored processes, but by category.")
+                Text("Unchecked kinds are skipped during scans — like Ignored processes, but by category. A custom rule's match is skipped too when it is an unchecked kind.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }

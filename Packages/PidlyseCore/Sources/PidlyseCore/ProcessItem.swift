@@ -109,6 +109,12 @@ public struct ProcessItem: Identifiable {
     /// The friendly label from the matched user rule when `kind == .custom`;
     /// `nil` for built-in kinds. Feeds `displayLabel`. (PID-54.3)
     public let customLabel: String?
+    /// The built-in kind `ScanCore.detectKind` found: equal to `kind` for a built-in
+    /// row, the kind beneath the label for a custom-rule match, `nil` for a
+    /// custom-only match. Kind-keyed rules (session tooling, tree linking, the
+    /// per-kind scan toggles) read this, so a label never hides what the process
+    /// is. (PID-111)
+    public let detectedKind: ProcessKind?
     public let riskTier: RiskTier
     /// CPU usage percentage from `ps pcpu` column.
     public let cpuPercent: Double
@@ -136,7 +142,7 @@ public struct ProcessItem: Identifiable {
                 tty: String, kind: ProcessKind, riskTier: RiskTier,
                 cpuPercent: Double, rssKB: Int, startTime: ProcStartTime? = nil,
                 customLabel: String? = nil, uid: uid_t? = nil, members: [ProcessItem] = [],
-                argv: [String]? = nil) {
+                argv: [String]? = nil, detectedKind: ProcessKind? = nil) {
         self.pid = pid
         self.ppid = ppid
         self.command = command
@@ -145,6 +151,9 @@ public struct ProcessItem: Identifiable {
         self.tty = tty
         self.kind = kind
         self.customLabel = customLabel
+        // A built-in row's detected kind is always its kind, so a `detectedKind`
+        // argument is read only when `kind == .custom`.
+        self.detectedKind = kind == .custom ? detectedKind : kind
         self.riskTier = riskTier
         self.cpuPercent = cpuPercent
         self.rssKB = rssKB

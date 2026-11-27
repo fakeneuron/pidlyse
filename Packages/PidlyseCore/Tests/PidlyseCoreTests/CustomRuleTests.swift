@@ -94,6 +94,100 @@ final class CustomRuleTests: XCTestCase {
         XCTAssertEqual(items.first?.bucket, .needsReview)
     }
 
+    // MARK: - The label keeps the detected kind (PID-111)
+
+    func testEnumerate_customRule_keepsDetectedKind() {
+        let output = """
+          4000     1 01:46:38 ??   0.0  4096   node /app/my-worker.js
+          4001     1 01:46:38 ??   0.0  4096   /opt/app/my-daemon --serve
+        """
+        let items = ScanCore.enumerate(elapsedThreshold: 30 * 60, psOutput: output,
+                                       customRules: [CustomRule(substring: "my-worker", label: "My Worker"),
+                                                     CustomRule(substring: "my-daemon", label: "My Daemon")])
+        XCTAssertEqual(items.map(\.kind), [.custom, .custom])
+        XCTAssertEqual(items.map(\.detectedKind), [.node, nil])
+    }
+
+    func testVerdict_labelledMCPServer_staysSessionTooling() throws {
+        // Two quiet, old, terminal-less copies of a labelled MCP server in one cwd,
+        // under a live (unknown) parent: neither idle nor duplicate, just running.
+        let output = """
+          4000   200 01:46:38 ??   0.0  4096   node /x/node_modules/@modelcontextprotocol/server-filesystem /repo
+          4001   200 00:46:38 ??   0.0  4096   node /x/node_modules/@modelcontextprotocol/server-filesystem /repo
+        """
+        let items = ScanCore.enumerate(elapsedThreshold: 30 * 60, psOutput: output,
+                                       customRules: [CustomRule(substring: "server-filesystem", label: "FS MCP")])
+        XCTAssertEqual(items.map(\.detectedKind), [.mcpServer, .mcpServer])
+        let cwd = ProcessCwd(label: "repo", fullPath: "/repo")
+        let verdicts = StrayVerdict.derive(items, cwds: [4000: cwd, 4001: cwd], processTable: [:],
+                                           isQuiet: { _ in true })
+        XCTAssertEqual(verdicts[4000], .running)
+        XCTAssertEqual(verdicts[4001], .running)
+    }
+
+    func testCollapse_differentRulesOverUnrelatedKinds_stayApart() {
+        // Both rows used to read `.custom` and fold; uvicorn → pytest is no link.
+        let output = """
+          4000     1 01:46:38 ??   0.0  4096   uvicorn alpha.app:main
+          4001  4000 01:46:38 ??   0.0  4096   python -m pytest beta-suite
+        """
+        let items = ScanCore.enumerate(elapsedThreshold: 30 * 60, psOutput: output,
+                                       customRules: [CustomRule(substring: "alpha", label: "Alpha"),
+                                                     CustomRule(substring: "beta-suite", label: "Beta")])
+        XCTAssertEqual(items.map(\.pid), [4000, 4001])
+        XCTAssertTrue(items.allSatisfy { $0.members.isEmpty })
+    }
+
+    func testCollapse_customOnlyPair_foldsOnlyUnderSameRule() {
+        let output = """
+          4000     1 01:46:38 ??   0.0  4096   /opt/app/my-daemon --serve
+          4001  4000 01:46:38 ??   0.0  4096   /opt/app/my-daemon --worker
+          5000     1 01:46:38 ??   0.0  4096   /opt/a/alpha-d
+          5001  5000 01:46:38 ??   0.0  4096   /opt/b/beta-d
+        """
+        let items = ScanCore.enumerate(elapsedThreshold: 30 * 60, psOutput: output,
+                                       customRules: [CustomRule(substring: "my-daemon", label: "My Daemon"),
+                                                     CustomRule(substring: "alpha-d", label: "Alpha"),
+                                                     CustomRule(substring: "beta-d", label: "Beta")])
+        XCTAssertEqual(items.map(\.pid), [4000, 5000, 5001])
+        XCTAssertEqual(items.first?.members.map(\.pid), [4001])
+    }
+
+    func testCollapse_labelledSameKindPair_stillFolds() {
+        let output = """
+          4000     1 01:46:38 ??   0.0  4096   node /app/my-worker.js
+          4001  4000 01:46:38 ??   0.0  4096   node /app/my-worker.js --child
+        """
+        let items = ScanCore.enumerate(elapsedThreshold: 30 * 60, psOutput: output,
+                                       customRules: [CustomRule(substring: "my-worker", label: "My Worker")])
+        XCTAssertEqual(items.map(\.pid), [4000])
+        XCTAssertEqual(items.first?.members.map(\.pid), [4001])
+        XCTAssertEqual(items.first?.detectedKind, .node)
+    }
+
+    func testCollapse_labelledChildOfUnlabelledSameKindParent_staysVisible() {
+        // Folding would hide "My Worker" inside the parent's `.node` row.
+        let output = """
+          4000     1 01:46:38 ??   0.0  4096   node /app/server.js
+          4001  4000 01:46:38 ??   0.0  4096   node /app/my-worker.js
+        """
+        let items = ScanCore.enumerate(elapsedThreshold: 30 * 60, psOutput: output,
+                                       customRules: [CustomRule(substring: "my-worker", label: "My Worker")])
+        XCTAssertEqual(items.map(\.pid), [4000, 4001])
+        XCTAssertEqual(items.last?.displayLabel, "My Worker")
+    }
+
+    func testEnumerate_disabledKind_hidesLabelledProcess_notCustomOnly() {
+        let output = """
+          4000     1 01:46:38 ??   0.0  4096   node /app/my-worker.js
+          4001     1 01:46:38 ??   0.0  4096   /opt/app/my-daemon --serve
+        """
+        let items = ScanCore.enumerate(elapsedThreshold: 30 * 60, psOutput: output, disabledKinds: [.node],
+                                       customRules: [CustomRule(substring: "my-worker", label: "My Worker"),
+                                                     CustomRule(substring: "my-daemon", label: "My Daemon")])
+        XCTAssertEqual(items.map(\.pid), [4001])
+    }
+
     func testEnumerate_customRules_empty_noCustomMatches() {
         let output = "  4000     1 01:46:38 ??   0.0  4096   node /app/server.js"
         let items = ScanCore.enumerate(elapsedThreshold: 30 * 60, psOutput: output, customRules: [])

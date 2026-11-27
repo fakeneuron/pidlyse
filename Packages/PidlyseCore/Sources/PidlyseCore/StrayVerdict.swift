@@ -78,7 +78,7 @@ public enum StrayVerdict: Equatable, CaseIterable {
                 verdicts[item.pid] = .sessionEnded
             } else if hasNewerTwin(item, in: items, signatures: signatures) {
                 verdicts[item.pid] = .duplicate
-            } else if !isSessionTooling(item.kind), !item.hasTTY, item.elapsed >= idleAge, isQuiet(item) {
+            } else if !isSessionTooling(item.detectedKind), !item.hasTTY, item.elapsed >= idleAge, isQuiet(item) {
                 verdicts[item.pid] = .idle
             } else {
                 verdicts[item.pid] = .running
@@ -99,11 +99,11 @@ public enum StrayVerdict: Equatable, CaseIterable {
     /// in use, the same rule idle follows.
     static func hasNewerTwin(_ item: ProcessItem, in items: [ProcessItem],
                              signatures: [Int32: Twin]) -> Bool {
-        guard !isSessionTooling(item.kind), !item.hasTTY,
+        guard !isSessionTooling(item.detectedKind), !item.hasTTY,
               let signature = signatures[item.pid] else { return false }
         return items.contains { other in
             other.pid != item.pid && other.elapsed < item.elapsed
-                && !isSessionTooling(other.kind) && signatures[other.pid] == signature
+                && !isSessionTooling(other.detectedKind) && signatures[other.pid] == signature
         }
     }
 
@@ -129,8 +129,9 @@ public enum StrayVerdict: Equatable, CaseIterable {
 
     /// Kinds that live exactly as long as the agent session that started them: quiet
     /// by nature, and every session runs its own copy. Only a gone session makes one
-    /// a stray, so they are never idle or duplicate.
-    static func isSessionTooling(_ kind: ProcessKind) -> Bool {
+    /// a stray, so they are never idle or duplicate. Callers pass the detected kind,
+    /// so a custom-labelled MCP server keeps the protection. (PID-111)
+    static func isSessionTooling(_ kind: ProcessKind?) -> Bool {
         kind == .playwrightMCP || kind == .mcpServer || kind == .chromeHelper
     }
 }
