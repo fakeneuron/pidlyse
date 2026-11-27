@@ -119,6 +119,19 @@ public enum ScanPipeline {
         return protectedProjects.contains { CwdResolver.covers(entry: $0, cwd: cwd) }
     }
 
+    /// The protected entries covering `cwd`, split by whose they are (PID-112). `own`
+    /// sit at or below the row's seed root (`projectRoot ?? fullPath`, the path Protect
+    /// writes), so un-protecting the row removes exactly these. `inherited` sit strictly
+    /// above it (`~/code` over `~/code/proj`) and protect other projects too, so the row
+    /// never removes them. Matched in any accepted form (`CwdResolver.covers`, PID-105).
+    public static func protectionEntries(for cwd: ProcessCwd,
+                                         protectedProjects: [String]) -> (own: [String], inherited: [String]) {
+        let seed = cwd.projectRoot ?? cwd.fullPath
+        let covering = protectedProjects.filter { CwdResolver.covers(entry: $0, cwd: cwd.fullPath) }
+        let own = covering.filter { CwdResolver.covers(entry: seed, cwd: $0) }
+        return (own, covering.filter { !CwdResolver.covers(entry: seed, cwd: $0) })
+    }
+
     /// Whether `item`, or any process folded into its row, listens on a registered
     /// port (PID-088). `listeningPorts` is the scan's registered-port map, so a
     /// non-empty entry is the fact. A sweep overlay like `isProtected`, never a

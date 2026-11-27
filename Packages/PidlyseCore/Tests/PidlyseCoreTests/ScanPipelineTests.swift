@@ -96,6 +96,44 @@ final class ScanPipelineTests: XCTestCase {
         XCTAssertFalse(ScanPipeline.isProtected(item(10), cwds: cwds, protectedProjects: []))
     }
 
+    // MARK: - Protection entries (PID-112)
+
+    // Un-protecting ~/code/proj must not remove ~/code, which protects every project.
+    func testProtectionEntries_parentEntryIsInheritedNotOwn() {
+        let cwd = ProcessCwd(label: "proj", fullPath: "~/code/proj", projectRoot: "~/code/proj")
+        let split = ScanPipeline.protectionEntries(for: cwd, protectedProjects: ["~/code", "~/code/proj"])
+        XCTAssertEqual(split.own, ["~/code/proj"])
+        XCTAssertEqual(split.inherited, ["~/code"])
+    }
+
+    // A row in a repo subfolder owns entries at the repo root and below it.
+    func testProtectionEntries_subfolderCwdOwnsRootAndBelow() {
+        let cwd = ProcessCwd(label: "proj/app", fullPath: "~/code/proj/app", projectRoot: "~/code/proj")
+        let split = ScanPipeline.protectionEntries(for: cwd,
+                                                   protectedProjects: ["~/code/proj/app", "~/code/proj", "~"])
+        XCTAssertEqual(split.own, ["~/code/proj/app", "~/code/proj"])
+        XCTAssertEqual(split.inherited, ["~"])
+    }
+
+    // Outside a repo the seed is the cwd itself, as Protect writes it.
+    func testProtectionEntries_nonRepoSeedIsTheCwd() {
+        let cwd = ProcessCwd(label: "tmp", fullPath: "~/tmp/x")
+        let split = ScanPipeline.protectionEntries(for: cwd, protectedProjects: ["~/tmp/x", "~/tmp"])
+        XCTAssertEqual(split.own, ["~/tmp/x"])
+        XCTAssertEqual(split.inherited, ["~/tmp"])
+    }
+
+    // Any accepted entry form classifies the same way (PID-105), and entries that
+    // don't cover the row (a sibling, a blank line) land in neither list.
+    func testProtectionEntries_anyFormAndNonCoveringExcluded() {
+        let cwd = ProcessCwd(label: "Proj", fullPath: "~/Code/Proj", projectRoot: "~/Code/Proj")
+        let absoluteOwn = NSHomeDirectory() + "/code/proj"
+        let split = ScanPipeline.protectionEntries(
+            for: cwd, protectedProjects: [absoluteOwn, "~/CODE", "~/code/proj2", "  "])
+        XCTAssertEqual(split.own, [absoluteOwn])
+        XCTAssertEqual(split.inherited, ["~/CODE"])
+    }
+
     // MARK: - Port-bound (PID-088)
 
     func testIsPortBound_rowListeningOnARegisteredPort() {

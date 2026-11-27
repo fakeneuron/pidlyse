@@ -12,7 +12,7 @@ See [`SPEC.md`](../SPEC.md) for the canonical workflow contract.
 
 ## Medium
 
-- [ ] **PID-112** [moderate]🧩 | unprotect-removes-parent — Unprotecting one row's 🔒 removes any covering parent `protectedProjects` entry (e.g. `~/code`), unprotecting every project under it. Remove only the row's own entry. From [[PID-107]] review.
+(none)
 
 ## Low
 
@@ -26,6 +26,7 @@ See [`SPEC.md`](../SPEC.md) for the canonical workflow contract.
 
 ## Completed
 
+- [x] **PID-112** [moderate]🧩 | unprotect-removes-parent — Completed 2026-11-27.
 - [x] **PID-107** [moderate]🧩 | respawn-vs-rerun — Completed 2026-11-26.
 - [x] **PID-105** [moderate]🧩 | protected-path-match — Completed 2026-11-26.
 - [x] **PID-111** [moderate]🧩 | custom-label-keeps-kind — Completed 2026-11-26.

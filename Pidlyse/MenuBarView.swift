@@ -457,10 +457,23 @@ struct MenuBarView: View {
     private func rowContextMenu(_ item: ProcessItem) -> some View {
         // Protection is only meaningful for rows "Clean all" can take, so the toggle is
         // gated there (PID-54.4, PID-086.4).
-        if isProtectable(item) && engine.cwds[item.pid] != nil {
-            Button(isProtected(item) ? "Un-protect this project"
-                                     : "Protect this project (keep out of \u{201C}Clean all\u{201D})") {
-                toggleProtected(item)
+        // A broader entry (`~/code`) covering the row also protects other projects, so
+        // the row never removes it (PID-112): it is named, disabled, for Settings.
+        if isProtectable(item), let cwd = engine.cwds[item.pid] {
+            let entries = ScanPipeline.protectionEntries(for: cwd, protectedProjects: engine.protectedProjects)
+            if !entries.own.isEmpty {
+                // With a parent still covering it the row stays locked, so say what the click does.
+                Button(entries.inherited.isEmpty ? "Un-protect this project"
+                                                 : "Remove this project\u{2019}s own protection entry") {
+                    toggleProtected(item)
+                }
+            } else if entries.inherited.isEmpty {
+                Button("Protect this project (keep out of \u{201C}Clean all\u{201D})") { toggleProtected(item) }
+            }
+            if !entries.inherited.isEmpty {
+                let parents = entries.inherited.map { $0.trimmingCharacters(in: .whitespaces) }
+                Button("Protected by \(parents.joined(separator: ", ")) (edit in Settings)") {}
+                    .disabled(true)
             }
         }
         Button("Ignore for session") { engine.dismiss(item) }
@@ -649,13 +662,14 @@ struct MenuBarView: View {
     }
 
     /// Toggle protection for `item`'s project. Protecting seeds the row's project root
-    /// (falling back to its exact cwd outside a repo); un-protecting removes every
-    /// protected entry that currently covers this row, so one click reliably unlocks it.
+    /// (falling back to its exact cwd outside a repo); un-protecting removes only the
+    /// row's own entries, never a broader parent that protects other projects (PID-112).
     private func toggleProtected(_ item: ProcessItem) {
         guard let cwd = engine.cwds[item.pid] else { return }
-        if isProtected(item) {
-            engine.protectedProjects.removeAll { CwdResolver.covers(entry: $0, cwd: cwd.fullPath) }
-        } else {
+        let (own, inherited) = ScanPipeline.protectionEntries(for: cwd, protectedProjects: engine.protectedProjects)
+        if !own.isEmpty {
+            engine.protectedProjects.removeAll { own.contains($0) }
+        } else if inherited.isEmpty {
             engine.protectedProjects.append(cwd.projectRoot ?? cwd.fullPath)
         }
     }
