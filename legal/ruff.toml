@@ -1,0 +1,18 @@
+# Fleet HQ deposit (NAT-705): the ruff rules the legal/ scripts are written to,
+# matching natabula's scripts/pyproject.toml. Ruff applies the nearest config to
+# each file, so this one governs legal/*.py unless ruff is given an explicit
+# --config. In an adopter repo never edit it: the install wave refreshes it.
+line-length = 100
+target-version = "py311"
+
+[lint]
+select = ["E", "F", "I", "W", "UP", "B", "BLE", "S", "C90", "TRY", "ERA", "ARG", "RUF"]
+ignore = ["TRY003"]
+
+[lint.mccabe]
+max-complexity = 10
+
+[lint.per-file-ignores]
+# Fixed git argv as argument arrays, never a shell (NAT-656.3, NAT-677.4).
+"privacy-copy-check.py" = ["S603"]
+"brand-casing-check.py" = ["S603", "S607"]
