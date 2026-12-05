@@ -12,7 +12,7 @@ See [`SPEC.md`](../SPEC.md) for the canonical workflow contract.
 
 ## Medium
 
-- [ ] **PID-116** [light] | brand-casing-visitor-paths — Owner fix for natabula audit pidlyse#1 (NAT-G020, install `553b273`): name visitor-copy paths in `legal/brand-casing.json` and fix `legal/brand-casing-check.py --report-only` hits. Known hits: none in visitor copy (two ignore-file lines). Business FLAITRON, framework flaitron. Receipt comment in the issue after the push go. Source: fakeneuron/pidlyse#1, read at fakeneuron/pidlyse@21c928f.
+(none)
 
 ## Low
 
@@ -24,6 +24,7 @@ See [`SPEC.md`](../SPEC.md) for the canonical workflow contract.
 
 ## Completed
 
+- [x] **PID-116** [light] | brand-casing-visitor-paths — `legal/brand-casing.json` now names `README.md` and `integrations/raycast/README.md` as visitor copy; `brand-casing-check.py` passes strict with 0 hits (no visitor-copy fixes needed); no tasknote. Completed 2026-12-05.
 - [x] **PID-115** [moderate]🧩 | disabled-kind-hides-rule — Completed 2026-11-27.
 - [x] **PID-114** [moderate]🧩 | launcher-label-lost — Completed 2026-11-27.
 - [x] **PID-113** [moderate]🧩 | tty-respawn-blind — Completed 2026-11-27.

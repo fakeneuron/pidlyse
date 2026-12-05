@@ -1,4 +1,7 @@
 {
   "schema": 1,
-  "visitor": []
+  "visitor": [
+    "README.md",
+    "integrations/raycast/README.md"
+  ]
 }
