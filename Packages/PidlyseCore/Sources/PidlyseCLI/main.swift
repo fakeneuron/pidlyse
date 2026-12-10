@@ -34,7 +34,9 @@ private struct Settings {
 /// One completed scan through the shared core `ScanPipeline` (PID-079.6) — the
 /// same call the app's `ScanEngine` makes. `protectedPIDs` and `verdicts` are the
 /// protected overlay and the stray verdict (PID-086.2) resolved eagerly (the CLI has
-/// no reactive layer to defer them to); `listeningPorts` feeds the port-bound sweep
+/// no reactive layer to defer them to); `mayBeProtectedPIDs` is what `clean` holds
+/// back, adding rows whose cwd didn't resolve while a project is protected
+/// (PID-119); `listeningPorts` feeds the port-bound sweep
 /// exclusion (PID-088), and `portScanUnavailable` / `cwdScanUnavailable` block it
 /// when that scan's port or cwd `lsof` gave no answer (PID-090, PID-117.2).
 private struct ScanResult {
@@ -44,6 +46,7 @@ private struct ScanResult {
     let portScanUnavailable: Bool
     let cwdScanUnavailable: Bool
     let protectedPIDs: Set<Int32>
+    let mayBeProtectedPIDs: Set<Int32>
     let verdicts: [Int32: StrayVerdict]
 }
 
@@ -51,6 +54,9 @@ private func runScan(_ settings: Settings) -> ScanResult {
     let snapshot = ScanPipeline.run(settings.request)
     let protectedPIDs = Set(snapshot.items.filter {
         ScanPipeline.isProtected($0, cwds: snapshot.cwds, protectedProjects: settings.protectedProjects)
+    }.map { $0.pid })
+    let mayBeProtectedPIDs = Set(snapshot.items.filter {
+        ScanPipeline.mayBeProtected($0, cwds: snapshot.cwds, protectedProjects: settings.protectedProjects)
     }.map { $0.pid })
     // A one-shot CLI has no scan history, so "quiet" is this scan's single CPU
     // sample against the app's low-CPU line.
@@ -61,7 +67,7 @@ private func runScan(_ settings: Settings) -> ScanResult {
                       listeningPorts: snapshot.listeningPorts,
                       portScanUnavailable: snapshot.portScanUnavailable,
                       cwdScanUnavailable: snapshot.cwdScanUnavailable, protectedPIDs: protectedPIDs,
-                      verdicts: verdicts)
+                      mayBeProtectedPIDs: mayBeProtectedPIDs, verdicts: verdicts)
 }
 
 /// Kill `items` concurrently and block until every grace period resolves —
@@ -120,7 +126,7 @@ private func commandList(showAll: Bool) -> Int32 {
 private func commandClean() -> Int32 {
     let scan = runScan(Settings.load())
     // The app's "Clean all" sweep set: likely strays that aren't high-risk (PID-086.2),
-    // minus protected (PID-54.4), minus registered-port listeners (PID-088), minus
+    // minus protected or possibly protected (PID-54.4, PID-119), minus registered-port listeners (PID-088), minus
     // foreign-owned processes no signal of ours can reach (PID-62.3). The app also
     // excludes known respawners, which a one-shot CLI has no session memory of — the
     // respawn half of the overlay stays app-only (PID-62.1 clarification #4). The
@@ -130,7 +136,7 @@ private func commandClean() -> Int32 {
         ScanPipeline.isSweepable(
             verdict: scan.verdicts[item.pid] ?? .running,
             riskTier: item.riskTier,
-            isProtected: scan.protectedPIDs.contains(item.pid),
+            mayBeProtected: scan.mayBeProtectedPIDs.contains(item.pid),
             isPortBound: ScanPipeline.isPortBound(item, listeningPorts: scan.listeningPorts,
                                                   portScanUnavailable: portScanUnavailable),
             killability: Killability.derive(for: item, currentUID: currentUID,

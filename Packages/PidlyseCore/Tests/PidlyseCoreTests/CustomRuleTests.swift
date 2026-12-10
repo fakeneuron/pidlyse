@@ -79,7 +79,7 @@ final class CustomRuleTests: XCTestCase {
         XCTAssertEqual(item.kind, .custom)
         XCTAssertEqual(item.riskTier, .high)
         XCTAssertFalse(ScanPipeline.isSweepable(verdict: .sessionEnded, riskTier: item.riskTier,
-                                                isProtected: false, isPortBound: false,
+                                                mayBeProtected: false, isPortBound: false,
                                                 killability: .killable, cwdScanUnavailable: false))
     }
 

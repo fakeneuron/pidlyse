@@ -498,9 +498,16 @@ final class ScanEngineLifecycleTests: XCTestCase {
                                    tty: "ttys001", kind: .node, riskTier: .moderate,
                                    cpuPercent: 0, rssKB: 1024, uid: getuid())
         let review = item(16, tier: .moderate)
+        // Every unprotected row has a cwd, so each is held only for its stated reason —
+        // with a project protected, a row with no cwd is held too (PID-119).
         let source = FakeSource(snapshot([plain, locked, foreign, busy, infra, attached, review], cwds: [
             10: ProcessCwd(label: "free", fullPath: "~/code/free"),
             11: ProcessCwd(label: "proj", fullPath: "~/code/proj/app"),
+            12: ProcessCwd(label: "free", fullPath: "~/code/free/12"),
+            13: ProcessCwd(label: "free", fullPath: "~/code/free/13"),
+            14: ProcessCwd(label: "free", fullPath: "~/code/free/14"),
+            15: ProcessCwd(label: "free", fullPath: "~/code/free/15"),
+            16: ProcessCwd(label: "free", fullPath: "~/code/free/16"),
         ]))
         var killed: [[Int32]] = []
         let engine = makeEngine(source, killer: { targets, _ in
@@ -523,6 +530,25 @@ final class ScanEngineLifecycleTests: XCTestCase {
 
         engine.cleanAllSafe()
         XCTAssertEqual(killed, [[13], [10, 16]], "Clean all kills exactly the sweepable stray set")
+    }
+
+    func testRowWithNoCwdIsHeldOnlyWhileAProjectIsProtected() {
+        // PID-119: the cwd scan finished but omitted pid 11, so its protection can't be
+        // ruled out while any project is protected. The 🔒 overlay stays truthful.
+        let resolved = item(10)
+        let unresolved = item(11)
+        let source = FakeSource(snapshot([resolved, unresolved], cwds: [
+            10: ProcessCwd(label: "free", fullPath: "~/code/free"),
+        ]))
+        let engine = makeEngine(source)
+        scanAndWait(engine)
+        XCTAssertEqual(engine.sweepableStrays.map(\.pid), [10, 11], "nothing protected, nothing to rule out")
+
+        engine.protectedProjects = ["~/code/proj"]
+        XCTAssertTrue(engine.isSweepable(resolved))
+        XCTAssertFalse(engine.isSweepable(unresolved), "its cwd might sit under ~/code/proj")
+        XCTAssertFalse(engine.isProtected(unresolved), "no 🔒 without a cwd that shows it")
+        XCTAssertEqual(engine.sweepableStrays.map(\.pid), [10])
     }
 
     // MARK: - Strays-first popover feeds (PID-086.4)

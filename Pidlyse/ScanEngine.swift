@@ -571,7 +571,8 @@ final class ScanEngine: ObservableObject {
     private func isSweepable(_ item: ProcessItem, portScanUnavailable: Bool) -> Bool {
         // A row already being killed — or just answered — isn't swept again (PID-62.5).
         ScanPipeline.isSweepable(verdict: verdict(item), riskTier: item.riskTier,
-                                 isProtected: isProtected(item),
+                                 mayBeProtected: ScanPipeline.mayBeProtected(item, cwds: cwds,
+                                                                             protectedProjects: protectedProjects),
                                  isPortBound: ScanPipeline.isPortBound(item, listeningPorts: listeningPorts,
                                                                        portScanUnavailable: portScanUnavailable),
                                  killability: killability(item),

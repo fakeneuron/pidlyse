@@ -91,6 +91,32 @@ final class ScanPipelineTests: XCTestCase {
         XCTAssertFalse(ScanPipeline.isProtected(item(10), cwds: cwds, protectedProjects: ["  "]))
     }
 
+    // MARK: - Protection not ruled out (PID-119)
+
+    func testMayBeProtected_protectedCwdIsHeld() {
+        let cwds: [Int32: ProcessCwd] = [10: ProcessCwd(label: "proj", fullPath: "~/code/proj/app")]
+        XCTAssertTrue(ScanPipeline.mayBeProtected(item(10), cwds: cwds, protectedProjects: ["~/code/proj"]))
+    }
+
+    func testMayBeProtected_unprotectedResolvedCwdIsFree() {
+        let cwds: [Int32: ProcessCwd] = [10: ProcessCwd(label: "free", fullPath: "~/code/free")]
+        XCTAssertFalse(ScanPipeline.mayBeProtected(item(10), cwds: cwds, protectedProjects: ["~/code/proj"]))
+    }
+
+    func testMayBeProtected_missingCwdWithAProtectedProjectIsHeld() {
+        // A finished lsof that omitted this PID: its cwd might sit under ~/code/proj.
+        let cwds: [Int32: ProcessCwd] = [11: ProcessCwd(label: "free", fullPath: "~/code/free")]
+        XCTAssertFalse(ScanPipeline.isProtected(item(10), cwds: cwds, protectedProjects: ["~/code/proj"]),
+                       "the 🔒 overlay still shows only known protection")
+        XCTAssertTrue(ScanPipeline.mayBeProtected(item(10), cwds: cwds, protectedProjects: ["~/code/proj"]))
+    }
+
+    func testMayBeProtected_missingCwdWithNothingProtectedIsFree() {
+        XCTAssertFalse(ScanPipeline.mayBeProtected(item(10), cwds: [:], protectedProjects: []))
+        XCTAssertFalse(ScanPipeline.mayBeProtected(item(10), cwds: [:], protectedProjects: ["", "  "]),
+                       "a blank line protects nothing, so it rules nothing out")
+    }
+
     func testIsProtected_noProtectedProjects() {
         let cwds: [Int32: ProcessCwd] = [10: ProcessCwd(label: "proj", fullPath: "~/code/proj")]
         XCTAssertFalse(ScanPipeline.isProtected(item(10), cwds: cwds, protectedProjects: []))
@@ -165,7 +191,7 @@ final class ScanPipelineTests: XCTestCase {
         func sweepable(_ verdict: StrayVerdict = .sessionEnded, _ tier: RiskTier = .moderate,
                        protected: Bool = false, portBound: Bool = false,
                        _ killability: Killability = .killable, cwdScanUnavailable: Bool = false) -> Bool {
-            ScanPipeline.isSweepable(verdict: verdict, riskTier: tier, isProtected: protected,
+            ScanPipeline.isSweepable(verdict: verdict, riskTier: tier, mayBeProtected: protected,
                                      isPortBound: portBound, killability: killability,
                                      cwdScanUnavailable: cwdScanUnavailable)
         }
@@ -194,7 +220,7 @@ final class ScanPipelineTests: XCTestCase {
         for verdict in [StrayVerdict.sessionEnded, .idle, .duplicate] {
             for tier in [RiskTier.easy, .moderate] {
                 XCTAssertFalse(ScanPipeline.isSweepable(verdict: verdict, riskTier: tier,
-                                                        isProtected: isProtected, isPortBound: false,
+                                                        mayBeProtected: isProtected, isPortBound: false,
                                                         killability: .killable,
                                                         cwdScanUnavailable: cwds == nil))
             }

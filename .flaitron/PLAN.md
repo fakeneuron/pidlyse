@@ -14,7 +14,6 @@ See [`SPEC.md`](../SPEC.md) for the canonical workflow contract.
   - [ ] **PID-117.4** [light]🔧 | scan-pause-note — Generalize `ScanEngine.isSweepPausedByPortScan` to any failed scan input and show the .2 cwd pause in the popover (`MenuBarView.swift:225`) and the Clean Likely Strays dialog (`PidlyseApp.swift:67`) the way the port pause shows today.
   - [ ] **PID-117.5** [moderate]🧩 | ps-scan-unavailable — `ScanCore.runPS` moves to `Shell.runReporting`; an unanswered `ps` marks the snapshot unavailable instead of publishing an empty list, the icon and popover say the scan failed, and `pidlyse list` / `clean` exit non-zero. Decide in Phase 1 whether the engine keeps the previous items or clears them.
   - [ ] **PID-117.N** [heavy]🧠 | scan-input-fail-closed audit
-- [ ] **PID-119** [moderate]🧩 | cwd-missing-per-row — A finished cwd `lsof` that omits a live scanned PID leaves that row with no cwd, so `ScanPipeline.isProtected` reads false and the row stays sweepable. Decide whether a row with no resolved cwd counts as protection-unknown (kept out of the sweep) and apply it in core. Surfaced by the PID-117.2 review.
 
 ## Medium
 
@@ -33,6 +32,7 @@ See [`SPEC.md`](../SPEC.md) for the canonical workflow contract.
 
 ## Completed
 
+- [x] **PID-119** [moderate]🧩 | cwd-missing-per-row — Completed 2026-12-10.
 - [x] **PID-116** [light] | brand-casing-visitor-paths — `legal/brand-casing.json` now names `README.md` and `integrations/raycast/README.md` as visitor copy; `brand-casing-check.py` passes strict with 0 hits (no visitor-copy fixes needed); no tasknote. Completed 2026-12-05.
 - [x] **PID-115** [moderate]🧩 | disabled-kind-hides-rule — Completed 2026-11-27.
 - [x] **PID-114** [moderate]🧩 | launcher-label-lost — Completed 2026-11-27.

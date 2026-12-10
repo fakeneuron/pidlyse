@@ -117,13 +117,28 @@ public enum ScanPipeline {
     // MARK: - Sweep predicates
 
     /// Whether `item`'s resolved cwd sits under a protected project tree (PID-54.4).
-    /// A view/sweep overlay, never a classification change. False when the cwd
-    /// didn't resolve. Entries match in any accepted form (`CwdResolver.covers`, PID-105).
+    /// The 🔒 overlay, never a classification change. False when the cwd didn't
+    /// resolve — the sweep asks `mayBeProtected` instead. Entries match in any
+    /// accepted form (`CwdResolver.covers`, PID-105).
     public static func isProtected(_ item: ProcessItem,
                                    cwds: [Int32: ProcessCwd],
                                    protectedProjects: [String]) -> Bool {
         guard let cwd = cwds[item.pid]?.fullPath else { return false }
         return protectedProjects.contains { CwdResolver.covers(entry: $0, cwd: cwd) }
+    }
+
+    /// Whether the sweep must treat `item` as protected (PID-119): it is protected, or
+    /// its cwd didn't resolve while some project is protected, so protection can't be
+    /// ruled out. A finished cwd `lsof` that omits a live PID is the case; with no
+    /// protected entries (blank lines protect nothing) there is nothing to rule out.
+    /// A whole unanswered scan is `cwdScanUnavailable` (PID-117.2).
+    public static func mayBeProtected(_ item: ProcessItem,
+                                      cwds: [Int32: ProcessCwd],
+                                      protectedProjects: [String]) -> Bool {
+        guard cwds[item.pid] == nil else {
+            return isProtected(item, cwds: cwds, protectedProjects: protectedProjects)
+        }
+        return protectedProjects.contains { !$0.trimmingCharacters(in: .whitespaces).isEmpty }
     }
 
     /// The protected entries covering `cwd`, split by whose they are (PID-112). `own`
@@ -158,7 +173,9 @@ public enum ScanPipeline {
 
     /// Whether a row belongs in a bulk sweep (PID-086.2): a likely stray
     /// (`StrayVerdict`) that isn't high-risk — real dev infra stays a per-row decision
-    /// even when forgotten — isn't protected (PID-54.4), isn't bound to a registered
+    /// even when forgotten — can't be protected (`mayBeProtected`: PID-54.4, and
+    /// PID-119 for a row whose cwd didn't resolve; the label says so, so a caller
+    /// can't pass the 🔒 overlay and fail open), isn't bound to a registered
     /// port (PID-088: a dev server on a reserved port is the stray signal's least
     /// trustworthy case, so it stays a per-row decision too), and is something Pidlyse
     /// can honestly kill (PID-62.3). The bucket no longer gates the sweep; it stays
@@ -167,9 +184,9 @@ public enum ScanPipeline {
     /// can't rule protection out, and the stray verdict's cwd facts are missing too.
     /// Required, never defaulted — a caller that forgot it would fail open.
     public static func isSweepable(verdict: StrayVerdict, riskTier: RiskTier,
-                                   isProtected: Bool, isPortBound: Bool,
+                                   mayBeProtected: Bool, isPortBound: Bool,
                                    killability: Killability, cwdScanUnavailable: Bool) -> Bool {
-        !cwdScanUnavailable && verdict.isStray && riskTier != .high && !isProtected && !isPortBound
+        !cwdScanUnavailable && verdict.isStray && riskTier != .high && !mayBeProtected && !isPortBound
             && killability == .killable
     }
 
