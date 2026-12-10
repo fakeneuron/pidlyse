@@ -8,7 +8,12 @@ See [`SPEC.md`](../SPEC.md) for the canonical workflow contract.
 
 ## High
 
-(none)
+- [ ] **PID-EPIC-117** [heavy]🧠 | scan-input-fail-closed — Make every scan input the sweep depends on fail closed, as PID-090/093 did for the port scan: a cwd `lsof` or `ps` that gives no answer pauses the sweep or reports a failed scan, never reads as "nothing protected" or "no strays". Discovery supplied by audit-repo 2026-12-10. Surfaced by audit-repo 2026-12-10 (Theme: Fail-closed coverage is per-input, not per-scan).
+  - [ ] **PID-117.2** [moderate]🧩 [unattended] | cwd-scan-fail-closed — `CwdResolver.runLSOF` moves to `Shell.runReporting`; an unfinished run yields nil and `ScanSnapshot` gains `cwdScanUnavailable`. While set, `ScanPipeline.isSweepable` admits nothing, `ScanEngine.isSweepable` and `pidlyse clean` follow, and `pidlyse clean` exits 1 with a `ScanPipeline` note constant. Tests in `ScanPipelineTests` / `CLICoreTests` with an injected unanswered `lsof`. No popover change (that is .4).
+  - [ ] **PID-117.3** [moderate]🧩 | protect-by-member-cwd — `ScanPipeline.run` resolves cwds for group members too (today only collapsed root pids reach `CwdResolver.processCwds`), and `ScanPipeline.isProtected` folds `item.members` like `isPortBound`, so a root launched outside a protected tree (`npm --prefix ~/code/proj run dev` from `~`) can't sweep a protected member. The row's 🔒 state follows.
+  - [ ] **PID-117.4** [light]🔧 | scan-pause-note — Generalize `ScanEngine.isSweepPausedByPortScan` to any failed scan input and show the .2 cwd pause in the popover (`MenuBarView.swift:225`) and the Clean Likely Strays dialog (`PidlyseApp.swift:67`) the way the port pause shows today.
+  - [ ] **PID-117.5** [moderate]🧩 | ps-scan-unavailable — `ScanCore.runPS` moves to `Shell.runReporting`; an unanswered `ps` marks the snapshot unavailable instead of publishing an empty list, the icon and popover say the scan failed, and `pidlyse list` / `clean` exit non-zero. Decide in Phase 1 whether the engine keeps the previous items or clears them.
+  - [ ] **PID-117.N** [heavy]🧠 | scan-input-fail-closed audit
 
 ## Medium
 
@@ -17,6 +22,9 @@ See [`SPEC.md`](../SPEC.md) for the canonical workflow contract.
 ## Low
 
 - [ ] **PID-092** [light] | readme-screenshots — Re-record `docs/screenshots/popover.png` and `clean-all.gif`: both date from 2026-07-03 and show the pre-[[PID-EPIC-086]] popover (PID-titled rows, kind groups, a Needs review section). Operator-recorded; refresh the alt text if the framing changes. From [[PID-086.N]] audit.
+- [ ] **PID-EPIC-118** [light]🔧 | readme-trust-drift — README's public-trust copy trails the code. Discovery supplied by audit-repo 2026-12-10. Surfaced by audit-repo 2026-12-10 (Theme: Docs trail the code at the trust edge).
+  - [ ] **PID-118.2** [light]🔧 | readme-security-and-states — §Security says the docker trust check guards "a docker-kill" (PID-097 removed that route; `docker` runs only for Containers-tab listing/stats); §Menu Bar States names a "ghost outline"/"filled icon" and "Safe kills"/"Review items" where `AppDelegate.updateIcon` draws `cpu` / `cpu.fill` / `arrow.2.circlepath`, red = sweepable strays, yellow = strays none sweepable.
+  - [ ] **PID-118.N** [light]🔧 | readme-trust-drift audit
 
 ## Future Opportunities
 
