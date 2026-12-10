@@ -37,6 +37,10 @@ final class ScanEngine: ObservableObject {
     /// row counts as port-bound, so nothing is swept until a scan reads ports again.
     @Published private(set) var portScanUnavailable = false
 
+    /// This scan's cwd `lsof` gave no answer (PID-117.2). While set, no row's
+    /// protection can be ruled out, so nothing is swept until a scan reads cwds again.
+    @Published private(set) var cwdScanUnavailable = false
+
     /// PID → its working-directory provenance (project label + abbreviated full path),
     /// captured at scan time (PID-038). Resolved once per scan via a single bulk `lsof`
     /// over the scanned PIDs; consumed by the row descriptor (showing the git-project
@@ -301,6 +305,7 @@ final class ScanEngine: ObservableObject {
                 self.listeningPorts = snapshot.listeningPorts
                 self.portScanUnavailable = snapshot.portScanUnavailable
                 self.cwds = snapshot.cwds
+                self.cwdScanUnavailable = snapshot.cwdScanUnavailable
                 self.processTable = snapshot.processTable
                 self.recordScanHistory(visible)
                 // After the history fold — idle reads this scan's sample too.
@@ -555,7 +560,7 @@ final class ScanEngine: ObservableObject {
     /// Whether `item` belongs in a bulk sweep: the shared core predicate
     /// (`ScanPipeline.isSweepable` — a stray that isn't high-risk, protected, bound to
     /// a registered port, or unkillable; PID-079.6, PID-086.2, PID-088; a failed port
-    /// scan blocks it, PID-090) fed with this session's facts. `sweepableStrays`
+    /// or cwd scan blocks it, PID-090, PID-117.2) fed with this session's facts. `sweepableStrays`
     /// below and the popover's filtered variant both call it, so a row that shows no
     /// kill button can't still be swept by "Clean all" — nor can a row showing its
     /// kill's phase in place of the button.
@@ -569,7 +574,8 @@ final class ScanEngine: ObservableObject {
                                  isProtected: isProtected(item),
                                  isPortBound: ScanPipeline.isPortBound(item, listeningPorts: listeningPorts,
                                                                        portScanUnavailable: portScanUnavailable),
-                                 killability: killability(item))
+                                 killability: killability(item),
+                                 cwdScanUnavailable: cwdScanUnavailable)
             && killPhase(for: item) == nil
     }
 

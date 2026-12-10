@@ -88,6 +88,17 @@ public enum CLICore {
         report.gone == report.requested ? 0 : 1
     }
 
+    /// Why `clean` swept nothing despite candidates, or nil when an empty sweep is a
+    /// clean result. A cwd scan with no answer (PID-117.2) always pauses it — with no
+    /// cwds, protection is unknown, so whether a healthy scan would sweep can't be
+    /// asked — and wins over a port pause (PID-090), which is `portScanPaused` only
+    /// when it held back rows a healthy scan would sweep. Either one exits 1.
+    public static func cleanPauseNote(cwdScanUnavailable: Bool, portScanPaused: Bool) -> String? {
+        if cwdScanUnavailable { return ScanPipeline.cwdScanUnavailableNote }
+        if portScanPaused { return ScanPipeline.portScanUnavailableNote }
+        return nil
+    }
+
     // MARK: - Output formatting
 
     /// Compact elapsed-time display: `12s`, `45m`, `2h 13m`, `3d 4h`.

@@ -35,13 +35,14 @@ private struct Settings {
 /// same call the app's `ScanEngine` makes. `protectedPIDs` and `verdicts` are the
 /// protected overlay and the stray verdict (PID-086.2) resolved eagerly (the CLI has
 /// no reactive layer to defer them to); `listeningPorts` feeds the port-bound sweep
-/// exclusion (PID-088), and `portScanUnavailable` blocks it when that scan failed
-/// (PID-090).
+/// exclusion (PID-088), and `portScanUnavailable` / `cwdScanUnavailable` block it
+/// when that scan's port or cwd `lsof` gave no answer (PID-090, PID-117.2).
 private struct ScanResult {
     let items: [ProcessItem]
     let cwds: [Int32: ProcessCwd]
     let listeningPorts: [Int32: Set<Int>]
     let portScanUnavailable: Bool
+    let cwdScanUnavailable: Bool
     let protectedPIDs: Set<Int32>
     let verdicts: [Int32: StrayVerdict]
 }
@@ -58,7 +59,8 @@ private func runScan(_ settings: Settings) -> ScanResult {
                                        isQuiet: { $0.cpuPercent < ScanHistory.defaultLowCPUThreshold })
     return ScanResult(items: snapshot.items, cwds: snapshot.cwds,
                       listeningPorts: snapshot.listeningPorts,
-                      portScanUnavailable: snapshot.portScanUnavailable, protectedPIDs: protectedPIDs,
+                      portScanUnavailable: snapshot.portScanUnavailable,
+                      cwdScanUnavailable: snapshot.cwdScanUnavailable, protectedPIDs: protectedPIDs,
                       verdicts: verdicts)
 }
 
@@ -103,6 +105,8 @@ private func printErr(_ message: String) {
 
 private func commandList(showAll: Bool) -> Int32 {
     let scan = runScan(Settings.load())
+    // Without cwds no row shows 🔒 or a project, so say why (PID-117.2).
+    if scan.cwdScanUnavailable { printErr("pidlyse: \(ScanPipeline.cwdScanUnavailableNote)") }
     let items = CLICore.listItems(scan.items, verdicts: scan.verdicts, showAll: showAll)
     guard !items.isEmpty else {
         print(showAll ? "No stray candidates." : "No likely strays. `pidlyse list --all` also shows processes in use.")
@@ -130,14 +134,19 @@ private func commandClean() -> Int32 {
             isPortBound: ScanPipeline.isPortBound(item, listeningPorts: scan.listeningPorts,
                                                   portScanUnavailable: portScanUnavailable),
             killability: Killability.derive(for: item, currentUID: currentUID,
-                                            killDenied: false, isRespawner: false, manager: nil))
+                                            killDenied: false, isRespawner: false, manager: nil),
+            cwdScanUnavailable: scan.cwdScanUnavailable)
     }
     let sweepable = scan.items.filter { isSweepable($0, portScanUnavailable: scan.portScanUnavailable) }
     guard !sweepable.isEmpty else {
-        // A failed port scan held back rows a sweep would otherwise take (PID-090) —
-        // the app's `isSweepPausedByPortScan` — so this is not a clean result.
-        if scan.portScanUnavailable && scan.items.contains(where: { isSweepable($0, portScanUnavailable: false) }) {
-            printErr("pidlyse: \(ScanPipeline.portScanUnavailableNote)")
+        // A failed cwd scan (PID-117.2), or a failed port scan that held back rows a
+        // sweep would otherwise take (PID-090, the app's `isSweepPausedByPortScan`),
+        // is not a clean result.
+        let portScanPaused = scan.portScanUnavailable
+            && scan.items.contains(where: { isSweepable($0, portScanUnavailable: false) })
+        if let note = CLICore.cleanPauseNote(cwdScanUnavailable: scan.cwdScanUnavailable,
+                                             portScanPaused: portScanPaused) {
+            printErr("pidlyse: \(note)")
             return 1
         }
         print("Nothing to clean — no likely strays that are unprotected, off registered ports, and killable.")

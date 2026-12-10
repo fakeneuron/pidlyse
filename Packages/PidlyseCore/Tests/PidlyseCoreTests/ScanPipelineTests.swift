@@ -164,9 +164,10 @@ final class ScanPipelineTests: XCTestCase {
     func testIsSweepable_strayNotHighRiskUnprotectedAndKillable() {
         func sweepable(_ verdict: StrayVerdict = .sessionEnded, _ tier: RiskTier = .moderate,
                        protected: Bool = false, portBound: Bool = false,
-                       _ killability: Killability = .killable) -> Bool {
+                       _ killability: Killability = .killable, cwdScanUnavailable: Bool = false) -> Bool {
             ScanPipeline.isSweepable(verdict: verdict, riskTier: tier, isProtected: protected,
-                                     isPortBound: portBound, killability: killability)
+                                     isPortBound: portBound, killability: killability,
+                                     cwdScanUnavailable: cwdScanUnavailable)
         }
         XCTAssertTrue(sweepable())
         XCTAssertTrue(sweepable(.duplicate, .easy))
@@ -179,5 +180,24 @@ final class ScanPipelineTests: XCTestCase {
         XCTAssertFalse(sweepable(.idle, .easy, portBound: true))
         XCTAssertFalse(sweepable(.sessionEnded, .moderate, .unkillable(owner: "root")))
         XCTAssertFalse(sweepable(.sessionEnded, .moderate, .respawner(manager: nil)))
+    }
+
+    func testIsSweepable_unansweredCwdScanAdmitsNothing() {
+        // PID-117.2: the scan's cwd lsof gave no answer, so its cwd map is empty and
+        // isProtected reads false for every row — a protected project must not sweep.
+        let unanswered = (output: "", ok: false, finished: false)
+        let cwds = CwdResolver.scanCwds(forPIDs: [10], lsof: unanswered)
+        XCTAssertNil(cwds)
+        let isProtected = ScanPipeline.isProtected(item(10), cwds: cwds ?? [:],
+                                                   protectedProjects: ["~/code/proj"])
+        XCTAssertFalse(isProtected, "no cwd, so the overlay alone can't see the protection")
+        for verdict in [StrayVerdict.sessionEnded, .idle, .duplicate] {
+            for tier in [RiskTier.easy, .moderate] {
+                XCTAssertFalse(ScanPipeline.isSweepable(verdict: verdict, riskTier: tier,
+                                                        isProtected: isProtected, isPortBound: false,
+                                                        killability: .killable,
+                                                        cwdScanUnavailable: cwds == nil))
+            }
+        }
     }
 }

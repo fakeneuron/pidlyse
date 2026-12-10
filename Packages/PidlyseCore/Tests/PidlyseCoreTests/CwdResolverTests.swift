@@ -77,8 +77,33 @@ final class CwdResolverTests: XCTestCase {
 
     // MARK: - processCwds (injected lsof + home + gitRootFinder)
 
-    func testProcessCwds_emptyPIDs_returnsEmptyWithoutShellOut() {
-        XCTAssertEqual(CwdResolver.processCwds(forPIDs: [], home: "/Users/x"), [:])
+    func testProcessCwds_emptyPIDs_returnsEmpty() {
+        XCTAssertEqual(CwdResolver.processCwds(forPIDs: [], lsofOutput: "p200\nn/Users/x/a\n", home: "/Users/x"), [:])
+    }
+
+    // MARK: - scanCwds (finished-aware live query, PID-117.2)
+
+    func testScanCwds_unansweredLSOF_isNil() {
+        // Expired or failed to launch: an empty map would read as "nothing protected".
+        let unanswered = (output: "", ok: false, finished: false)
+        XCTAssertNil(CwdResolver.scanCwds(forPIDs: [200], lsof: unanswered, home: "/Users/x",
+                                          gitRootFinder: { _ in nil }))
+    }
+
+    func testScanCwds_finishedRunIsDataWhateverItsExit() {
+        // lsof exits 1 when a listed PID already exited; what it printed still counts.
+        let partial = (output: "p200\nn/Users/x/scratch\n", ok: false, finished: true)
+        XCTAssertEqual(CwdResolver.scanCwds(forPIDs: [200, 201], lsof: partial, home: "/Users/x",
+                                            gitRootFinder: { _ in nil }),
+                       [200: ProcessCwd(label: "scratch", fullPath: "~/scratch", projectRoot: nil)])
+        let none = (output: "", ok: false, finished: true)
+        XCTAssertEqual(CwdResolver.scanCwds(forPIDs: [200], lsof: none, home: "/Users/x"), [:])
+    }
+
+    func testScanCwds_noPIDs_isAnEmptyAnswerNotAFailure() {
+        // No candidates means no lsof runs, so there is nothing to have failed.
+        let unanswered = (output: "", ok: false, finished: false)
+        XCTAssertEqual(CwdResolver.scanCwds(forPIDs: [], lsof: unanswered, home: "/Users/x"), [:])
     }
 
     func testProcessCwds_buildsLabelAndAbbreviatedFullPath() {

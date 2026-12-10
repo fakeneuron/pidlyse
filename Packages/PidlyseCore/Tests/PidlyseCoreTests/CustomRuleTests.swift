@@ -80,7 +80,7 @@ final class CustomRuleTests: XCTestCase {
         XCTAssertEqual(item.riskTier, .high)
         XCTAssertFalse(ScanPipeline.isSweepable(verdict: .sessionEnded, riskTier: item.riskTier,
                                                 isProtected: false, isPortBound: false,
-                                                killability: .killable))
+                                                killability: .killable, cwdScanUnavailable: false))
     }
 
     func testEnumerate_customRule_overEasyBuiltin_staysModerate() {

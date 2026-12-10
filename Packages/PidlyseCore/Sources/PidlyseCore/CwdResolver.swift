@@ -32,19 +32,36 @@ public struct ProcessCwd: Equatable {
 /// parser; the git-root walk and label derivation are likewise injectable/pure.
 /// Resolved once per scan in `ScanEngine` and published as a `[Int32: ProcessCwd]` map
 /// alongside `listeningPorts`. Empty when nothing resolves — the UI
-/// degrades gracefully (falls back to the executable name), like the other hints.
+/// degrades gracefully (falls back to the executable name), like the other hints. An
+/// unanswered `lsof` is not "nothing resolves": `scanCwds` returns nil and the scan
+/// pauses the sweep (PID-117.2).
 public enum CwdResolver {
 
-    /// Resolve cwd for `pids`, returning PID → `ProcessCwd` (project label + abbreviated
-    /// full path). Empty when `pids` is empty or lsof yields nothing. `lsofOutput`,
-    /// `home`, and `gitRootFinder` are injectable for tests.
+    /// The scan's cwd map for `pids`, or nil when `lsof` gave no answer (PID-117.2): it
+    /// expired or failed to launch (`Shell.runReporting`'s `finished`). A finished run
+    /// is data whatever its exit — `lsof` exits 1 when a PID is already gone. No PIDs
+    /// runs no `lsof` and is an empty answer. The only live cwd query, mirroring
+    /// `PortRegistry.scanListeningPorts`; `lsof` is injectable for tests.
+    public static func scanCwds(forPIDs pids: [Int32],
+                                lsof: (output: String, ok: Bool, finished: Bool)? = nil,
+                                home: String = NSHomeDirectory(),
+                                gitRootFinder: (String) -> String? = findGitRoot) -> [Int32: ProcessCwd]? {
+        guard !pids.isEmpty else { return [:] }
+        let result = lsof ?? runLSOF(pids)
+        guard result.finished else { return nil }
+        return processCwds(forPIDs: pids, lsofOutput: result.output, home: home, gitRootFinder: gitRootFinder)
+    }
+
+    /// Resolve cwd for `pids` from `lsofOutput`, returning PID → `ProcessCwd` (project
+    /// label + abbreviated full path). Empty when `pids` is empty or the output names
+    /// nothing. Pure over its inputs; the live query is `scanCwds`, which can tell "no
+    /// answer" from "nothing resolved". `home` and `gitRootFinder` are injectable for tests.
     public static func processCwds(forPIDs pids: [Int32],
-                                   lsofOutput: String? = nil,
+                                   lsofOutput: String,
                                    home: String = NSHomeDirectory(),
                                    gitRootFinder: (String) -> String? = findGitRoot) -> [Int32: ProcessCwd] {
         guard !pids.isEmpty else { return [:] }
-        let output = lsofOutput ?? runLSOF(pids)
-        return parseCwds(lsofOutput: output).mapValues { raw in
+        return parseCwds(lsofOutput: lsofOutput).mapValues { raw in
             let gitRoot = gitRootFinder(raw)
             return ProcessCwd(label: projectLabel(forCwd: raw, gitRoot: gitRoot),
                               fullPath: abbreviateHome(raw, home: home),
@@ -158,8 +175,8 @@ public enum CwdResolver {
 
     /// `-a` ANDs `-p` (the scanned PIDs) with `-d cwd` (the cwd descriptor only);
     /// `-Fpn` emits machine-parseable `p<pid>` / `n<path>` field lines.
-    static func runLSOF(_ pids: [Int32]) -> String {
+    static func runLSOF(_ pids: [Int32]) -> (output: String, ok: Bool, finished: Bool) {
         let list = pids.map(String.init).joined(separator: ",")
-        return Shell.run("/usr/sbin/lsof", ["-a", "-p", list, "-d", "cwd", "-Fpn"], timeout: Shell.Budget.lsof).output
+        return Shell.runReporting("/usr/sbin/lsof", ["-a", "-p", list, "-d", "cwd", "-Fpn"], timeout: Shell.Budget.lsof)
     }
 }

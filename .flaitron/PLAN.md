@@ -9,15 +9,16 @@ See [`SPEC.md`](../SPEC.md) for the canonical workflow contract.
 ## High
 
 - [ ] **PID-EPIC-117** [heavy]🧠 | scan-input-fail-closed — Make every scan input the sweep depends on fail closed, as PID-090/093 did for the port scan: a cwd `lsof` or `ps` that gives no answer pauses the sweep or reports a failed scan, never reads as "nothing protected" or "no strays". Discovery supplied by audit-repo 2026-12-10. Surfaced by audit-repo 2026-12-10 (Theme: Fail-closed coverage is per-input, not per-scan).
-  - [ ] **PID-117.2** [moderate]🧩 [unattended] | cwd-scan-fail-closed — `CwdResolver.runLSOF` moves to `Shell.runReporting`; an unfinished run yields nil and `ScanSnapshot` gains `cwdScanUnavailable`. While set, `ScanPipeline.isSweepable` admits nothing, `ScanEngine.isSweepable` and `pidlyse clean` follow, and `pidlyse clean` exits 1 with a `ScanPipeline` note constant. Tests in `ScanPipelineTests` / `CLICoreTests` with an injected unanswered `lsof`. No popover change (that is .4).
+  - [x] **PID-117.2** [moderate]🧩 [unattended] | cwd-scan-fail-closed — Completed 2026-12-10.
   - [ ] **PID-117.3** [moderate]🧩 | protect-by-member-cwd — `ScanPipeline.run` resolves cwds for group members too (today only collapsed root pids reach `CwdResolver.processCwds`), and `ScanPipeline.isProtected` folds `item.members` like `isPortBound`, so a root launched outside a protected tree (`npm --prefix ~/code/proj run dev` from `~`) can't sweep a protected member. The row's 🔒 state follows.
   - [ ] **PID-117.4** [light]🔧 | scan-pause-note — Generalize `ScanEngine.isSweepPausedByPortScan` to any failed scan input and show the .2 cwd pause in the popover (`MenuBarView.swift:225`) and the Clean Likely Strays dialog (`PidlyseApp.swift:67`) the way the port pause shows today.
   - [ ] **PID-117.5** [moderate]🧩 | ps-scan-unavailable — `ScanCore.runPS` moves to `Shell.runReporting`; an unanswered `ps` marks the snapshot unavailable instead of publishing an empty list, the icon and popover say the scan failed, and `pidlyse list` / `clean` exit non-zero. Decide in Phase 1 whether the engine keeps the previous items or clears them.
   - [ ] **PID-117.N** [heavy]🧠 | scan-input-fail-closed audit
+- [ ] **PID-119** [moderate]🧩 | cwd-missing-per-row — A finished cwd `lsof` that omits a live scanned PID leaves that row with no cwd, so `ScanPipeline.isProtected` reads false and the row stays sweepable. Decide whether a row with no resolved cwd counts as protection-unknown (kept out of the sweep) and apply it in core. Surfaced by the PID-117.2 review.
 
 ## Medium
 
-(none)
+- [ ] **PID-120** [moderate]🧩 | scoped-ignore-cwd-fail — While `cwdScanUnavailable` is set, `ScanCore.applyScopedIgnores` sees no cwds, so rows hidden by a cwd-scoped ignore reappear and can fire new-stray notifications. Decide whether to carry the last scan's result or hold their notifications; also fix the stale `ScanCore.swift:321` comment. Surfaced by the PID-117.2 review.
 
 ## Low
 

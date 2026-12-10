@@ -43,17 +43,22 @@ public struct ScanSnapshot {
     /// empty for want of an answer, not because nothing listens.
     public var portScanUnavailable: Bool
     public var cwds: [Int32: ProcessCwd]
+    /// The cwd `lsof` gave no answer (PID-117.2), so `cwds` is empty for want of an
+    /// answer: no row's protection can be ruled out, and the sweep admits nothing.
+    public var cwdScanUnavailable: Bool
     public var processTable: [Int32: ProcessNode]
 
     public init(items: [ProcessItem],
                 listeningPorts: [Int32: Set<Int>] = [:],
                 portScanUnavailable: Bool = false,
                 cwds: [Int32: ProcessCwd] = [:],
+                cwdScanUnavailable: Bool = false,
                 processTable: [Int32: ProcessNode] = [:]) {
         self.items = items
         self.listeningPorts = listeningPorts
         self.portScanUnavailable = portScanUnavailable
         self.cwds = cwds
+        self.cwdScanUnavailable = cwdScanUnavailable
         self.processTable = processTable
     }
 }
@@ -90,13 +95,15 @@ public enum ScanPipeline {
                                        startTimeProvider: KillCore.startTime,
                                        uidProvider: KillCore.ownerUID,
                                        argvProvider: KillCore.argv)
-        // One bulk lsof over the matched PIDs (PID-038).
-        let cwdMap = CwdResolver.processCwds(forPIDs: items.map { $0.pid })
+        // One bulk lsof over the matched PIDs (PID-038). Nil means no answer (PID-117.2).
+        let scannedCwds = CwdResolver.scanCwds(forPIDs: items.map { $0.pid })
+        let cwdMap = scannedCwds ?? [:]
         // One bulk `ps` the inspector's parent chain walks to launchd (PID-52.2).
         let procTable = includeProcessTable ? AncestryResolver.processTable() : [:]
         return ScanSnapshot(items: finish(items, cwds: cwdMap, request: request),
                             listeningPorts: portMap, portScanUnavailable: scannedPorts == nil,
-                            cwds: cwdMap, processTable: procTable)
+                            cwds: cwdMap, cwdScanUnavailable: scannedCwds == nil,
+                            processTable: procTable)
     }
 
     /// The pure tail of `run`: the request's cwd-scoped ignores, which need the cwd
@@ -155,11 +162,19 @@ public enum ScanPipeline {
     /// port (PID-088: a dev server on a reserved port is the stray signal's least
     /// trustworthy case, so it stays a per-row decision too), and is something Pidlyse
     /// can honestly kill (PID-62.3). The bucket no longer gates the sweep; it stays
-    /// the kill-safety model inside `riskTier`.
+    /// the kill-safety model inside `riskTier`. When the scan's cwd `lsof` gave no
+    /// answer (`cwdScanUnavailable`, PID-117.2) it admits nothing: an empty cwd map
+    /// can't rule protection out, and the stray verdict's cwd facts are missing too.
+    /// Required, never defaulted — a caller that forgot it would fail open.
     public static func isSweepable(verdict: StrayVerdict, riskTier: RiskTier,
                                    isProtected: Bool, isPortBound: Bool,
-                                   killability: Killability) -> Bool {
-        verdict.isStray && riskTier != .high && !isProtected && !isPortBound
+                                   killability: Killability, cwdScanUnavailable: Bool) -> Bool {
+        !cwdScanUnavailable && verdict.isStray && riskTier != .high && !isProtected && !isPortBound
             && killability == .killable
     }
+
+    /// The one sentence every surface shows while a cwd-scan failure blocks the sweep
+    /// (PID-117.2): `pidlyse clean` today, the popover and Shortcut dialog with PID-117.4.
+    public static let cwdScanUnavailableNote =
+        "Working-directory scan unavailable — the sweep is paused until a scan reads them again (protected projects can't be told apart)."
 }

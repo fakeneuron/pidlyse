@@ -55,6 +55,25 @@ final class CLICoreTests: XCTestCase {
         XCTAssertEqual(CLICore.cleanExitStatus(report: KillReport(items: [], phases: [:])), 0)
     }
 
+    // MARK: - Clean pause note (PID-090, PID-117.2)
+
+    func testCleanPauseNote_unansweredCwdScanAlwaysPausesAndWins() {
+        // An unanswered cwd lsof is a failed scan, not an empty one.
+        let unanswered = (output: "", ok: false, finished: false)
+        let cwdScanUnavailable = CwdResolver.scanCwds(forPIDs: [100], lsof: unanswered) == nil
+        XCTAssertEqual(CLICore.cleanPauseNote(cwdScanUnavailable: cwdScanUnavailable, portScanPaused: false),
+                       ScanPipeline.cwdScanUnavailableNote)
+        XCTAssertEqual(CLICore.cleanPauseNote(cwdScanUnavailable: true, portScanPaused: true),
+                       ScanPipeline.cwdScanUnavailableNote)
+    }
+
+    func testCleanPauseNote_portPauseAndCleanResult() {
+        XCTAssertEqual(CLICore.cleanPauseNote(cwdScanUnavailable: false, portScanPaused: true),
+                       ScanPipeline.portScanUnavailableNote)
+        XCTAssertNil(CLICore.cleanPauseNote(cwdScanUnavailable: false, portScanPaused: false),
+                     "an empty sweep on a healthy scan is a clean result")
+    }
+
     // MARK: - Formatting
 
     func testFormatElapsed() {

@@ -467,6 +467,26 @@ final class ScanEngineLifecycleTests: XCTestCase {
         XCTAssertFalse(engine.isSweepPausedByPortScan)
     }
 
+    func testUnavailableCwdScanBlocksTheSweepUntilAHealthyScan() {
+        // PID-117.2: an empty cwd map from a failed lsof can't rule protection out.
+        let stray = item(10, tier: .moderate)
+        var blind = snapshot([stray])
+        blind.cwdScanUnavailable = true
+        let source = FakeSource(blind, snapshot([stray]))
+        let engine = makeEngine(source)
+        scanAndWait(engine)
+
+        XCTAssertTrue(engine.cwdScanUnavailable)
+        XCTAssertEqual(engine.items.map(\.pid), [10], "still listed")
+        XCTAssertEqual(engine.killability(stray), .killable, "its own ✕ still works")
+        XCTAssertFalse(engine.isSweepable(stray))
+        XCTAssertTrue(engine.sweepableStrays.isEmpty)
+
+        scanAndWait(engine)
+        XCTAssertFalse(engine.cwdScanUnavailable)
+        XCTAssertEqual(engine.sweepableStrays.map(\.pid), [10])
+    }
+
     func testIsSweepableFoldsVerdictProtectedOwnerAndKillPhase() {
         // `item` rows are orphans with no tty → session ended (PID-086.2).
         let plain = item(10)
