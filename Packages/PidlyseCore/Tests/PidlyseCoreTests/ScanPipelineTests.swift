@@ -161,6 +161,62 @@ final class ScanPipelineTests: XCTestCase {
                        "nothing protected, nothing to rule out")
     }
 
+    // MARK: - Departed members (PID-121)
+
+    /// A Chrome-style group: the root resolved outside every tree, member 11 resolved
+    /// too, and members 12 and 13 were omitted by the cwd `lsof`. The row's sums are
+    /// root (0.5 %, 100 KB) + three members (1 %, 300 KB each), as `collapseTrees` adds them.
+    private func churningGroup() -> ProcessItem {
+        let members = [Int32(11), 12, 13].map {
+            ProcessItem(pid: $0, ppid: 10, command: "renderer", elapsed: 0, tty: "??", kind: .chromeHelper,
+                        riskTier: .easy, cpuPercent: 1, rssKB: 300)
+        }
+        return ProcessItem(pid: 10, ppid: 1, command: "chrome", elapsed: 5, tty: "??",
+                           kind: .chromeHelper, riskTier: .moderate, cpuPercent: 3.5, rssKB: 1000,
+                           startTime: ProcStartTime(sec: 1, usec: 0), uid: 501, members: members)
+    }
+
+    private let churnCwds: [Int32: ProcessCwd] = [10: ProcessCwd(label: "~", fullPath: "~"),
+                                                  11: ProcessCwd(label: "free", fullPath: "~/code/free")]
+
+    func testDropDepartedMembers_dropsOnlyAnUnresolvedMemberThatIsGone() {
+        var asked: [Int32] = []
+        let pruned = ScanPipeline.dropDepartedMembers([churningGroup()], cwds: churnCwds, isRunning: {
+            asked.append($0.pid)
+            return $0.pid == 13
+        })
+        XCTAssertEqual(pruned.map { $0.members.map(\.pid) }, [[11, 13]],
+                       "12 exited; 13 is live with no cwd and stays")
+        XCTAssertEqual(asked, [12, 13], "a member with a resolved cwd is never checked, nor is the root")
+        let row = pruned[0]
+        XCTAssertEqual(row.pid, 10)
+        XCTAssertEqual(row.command, "chrome")
+        XCTAssertEqual(row.riskTier, .moderate)
+        XCTAssertEqual(row.cpuPercent, 2.5, "the departed member's CPU leaves the row's sum")
+        XCTAssertEqual(row.rssKB, 700, "and so does its memory, so the reclaimable total counts live processes")
+        XCTAssertEqual(row.startTime, ProcStartTime(sec: 1, usec: 0))
+        XCTAssertEqual(row.uid, 501)
+    }
+
+    func testDropDepartedMembers_neverDropsTheRoot() {
+        // The root's cwd is missing and it reports gone: still listed (PID-119 judges it).
+        let pruned = ScanPipeline.dropDepartedMembers([item(20)], cwds: [:], isRunning: { _ in false })
+        XCTAssertEqual(pruned.map(\.pid), [20])
+    }
+
+    func testDropDepartedMembers_releasesTheGroupFromTheProtectionHold() {
+        let protected = ["~/code/proj"]
+        XCTAssertTrue(ScanPipeline.mayBeProtected(churningGroup(), cwds: churnCwds, protectedProjects: protected),
+                      "before: any missing member cwd holds the group")
+        let allGone = ScanPipeline.dropDepartedMembers([churningGroup()], cwds: churnCwds, isRunning: { _ in false })
+        XCTAssertFalse(ScanPipeline.mayBeProtected(allGone[0], cwds: churnCwds, protectedProjects: protected),
+                       "every unresolved member has exited, so nothing is left to rule out")
+        let oneLive = ScanPipeline.dropDepartedMembers([churningGroup()], cwds: churnCwds,
+                                                       isRunning: { $0.pid == 12 })
+        XCTAssertTrue(ScanPipeline.mayBeProtected(oneLive[0], cwds: churnCwds, protectedProjects: protected),
+                      "a live member with no cwd still holds it (PID-119)")
+    }
+
     func testIsProtected_noProtectedProjects() {
         let cwds: [Int32: ProcessCwd] = [10: ProcessCwd(label: "proj", fullPath: "~/code/proj")]
         XCTAssertFalse(ScanPipeline.isProtected(item(10), cwds: cwds, protectedProjects: []))

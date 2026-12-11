@@ -12,7 +12,6 @@ See [`SPEC.md`](../SPEC.md) for the canonical workflow contract.
 
 ## Medium
 
-- [ ] **PID-121** [moderate]🧩 | member-cwd-churn — `ScanPipeline.mayBeProtected` holds a whole group out of the sweep when any one member's cwd is missing while a project is protected. A member that exits between `ps` and `lsof` (a Chrome renderer) drops a session-ended group from Clean all with no 🔒 or note. Decide: skip members no longer alive, or surface why. Surfaced by the PID-117.4 review.
 - [ ] **PID-122** [moderate] | respawn-check-failed-ps — A kill whose follow-up `ps` fails (PID-117.5) skips the respawn fold, so a respawner reports `.gone`. Report unverified, or check at the next healthy scan.
 
 ## Low
@@ -28,6 +27,7 @@ See [`SPEC.md`](../SPEC.md) for the canonical workflow contract.
 
 ## Completed
 
+- [x] **PID-121** [moderate]🧩 | member-cwd-churn — Completed 2026-12-11.
 - [x] **PID-120** [moderate]🧩 | scoped-ignore-cwd-fail — Completed 2026-12-11.
 - [x] **PID-EPIC-117** [heavy]🧠 | scan-input-fail-closed — Completed 2026-12-11.
   - [x] **PID-117.2** [moderate]🧩 [unattended] | cwd-scan-fail-closed — Completed 2026-12-10.

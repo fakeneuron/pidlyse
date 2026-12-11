@@ -114,9 +114,15 @@ public enum ScanPipeline {
         // answer (PID-117.2).
         let scannedCwds = CwdResolver.scanCwds(forPIDs: items.flatMap { [$0.pid] + $0.members.map(\.pid) })
         let cwdMap = scannedCwds ?? [:]
+        // A member the cwd `lsof` omitted because it has since exited is no longer part
+        // of its group (PID-121). Only an answered scan is checked: a failed one already
+        // pauses the sweep (PID-117.2).
+        let live = scannedCwds == nil ? items : dropDepartedMembers(items, cwds: cwdMap, isRunning: {
+            KillCore.isStillRunning($0.pid, snapshot: $0.startTime)
+        })
         // One bulk `ps` the inspector's parent chain walks to launchd (PID-52.2).
         let procTable = includeProcessTable ? AncestryResolver.processTable() : [:]
-        return ScanSnapshot(items: finish(items, cwds: cwdMap, cwdScanUnavailable: scannedCwds == nil,
+        return ScanSnapshot(items: finish(live, cwds: cwdMap, cwdScanUnavailable: scannedCwds == nil,
                                           request: request),
                             listeningPorts: portMap, portScanUnavailable: scannedPorts == nil,
                             cwds: cwdMap, cwdScanUnavailable: scannedCwds == nil,
@@ -131,6 +137,32 @@ public enum ScanPipeline {
                        request: ScanRequest) -> [ProcessItem] {
         ScanCore.applyScopedIgnores(items, cwds: cwds, rules: request.ignoreRules,
                                     cwdScanUnavailable: cwdScanUnavailable)
+    }
+
+    /// Drop the group members that exited after `ps` listed them (PID-121): a member
+    /// whose cwd the finished `lsof` omitted and that `isRunning` reports gone (the kill
+    /// path's death check, `KillCore.isStillRunning`). Such a member can't sit under a
+    /// protected tree, so it must not hold its group out of the sweep under the
+    /// PID-119 rule. A member that is still running keeps that rule, and so does the
+    /// root, which is never dropped. Only unresolved members are checked. The row's
+    /// CPU and memory sums (`collapseTrees` adds root + members) lose the dropped
+    /// members' share, so the row and the reclaimable total count live processes only;
+    /// every other field stays as scanned. Pure over its inputs.
+    static func dropDepartedMembers(_ items: [ProcessItem], cwds: [Int32: ProcessCwd],
+                                    isRunning: (ProcessItem) -> Bool) -> [ProcessItem] {
+        items.map { item in
+            let members = item.members.filter { cwds[$0.pid] != nil || isRunning($0) }
+            guard members.count != item.members.count else { return item }
+            let kept = Set(members.map(\.pid))
+            let dropped = item.members.filter { !kept.contains($0.pid) }
+            return ProcessItem(pid: item.pid, ppid: item.ppid, command: item.command,
+                               elapsed: item.elapsed, tty: item.tty, kind: item.kind,
+                               riskTier: item.riskTier,
+                               cpuPercent: dropped.reduce(item.cpuPercent) { $0 - $1.cpuPercent },
+                               rssKB: dropped.reduce(item.rssKB) { $0 - $1.rssKB },
+                               startTime: item.startTime, customLabel: item.customLabel, uid: item.uid,
+                               members: members, argv: item.argv, detectedKind: item.detectedKind)
+        }
     }
 
     // MARK: - Sweep predicates
@@ -159,7 +191,8 @@ public enum ScanPipeline {
     /// Whether the sweep must treat `item` as protected (PID-119): it is protected, or
     /// its cwd or a group member's (PID-117.3) didn't resolve while some project is
     /// protected, so protection can't be ruled out. A finished cwd `lsof` that omits a
-    /// live PID is the case; with no protected entries (blank lines protect nothing)
+    /// live PID is the case (a member that has exited is dropped by `run` first,
+    /// PID-121); with no protected entries (blank lines protect nothing)
     /// there is nothing to rule out. A whole unanswered scan is `cwdScanUnavailable`
     /// (PID-117.2).
     public static func mayBeProtected(_ item: ProcessItem,

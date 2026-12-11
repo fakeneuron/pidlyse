@@ -223,7 +223,9 @@ public enum KillCore {
     /// Impure half of the death check: read the PID's process-table entry once and
     /// feed `isStillRunning`. `SZOMB` (`<sys/proc.h>`) is the exited-but-unreaped
     /// state; `p_stat` imports as `Int8`, so the constant is compared numerically.
-    private static func isStillRunning(_ pid: Int32, snapshot: ProcStartTime?) -> Bool {
+    /// Public so the scan can tell a departed group member from a live one with the
+    /// same definition of "gone" (`ScanPipeline.dropDepartedMembers`, PID-121).
+    public static func isStillRunning(_ pid: Int32, snapshot: ProcStartTime?) -> Bool {
         guard let info = procInfo(of: pid) else {
             return isStillRunning(snapshot: snapshot, current: nil, isZombie: false)
         }
