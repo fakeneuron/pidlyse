@@ -20,6 +20,7 @@ See [`SPEC.md`](../SPEC.md) for the canonical workflow contract.
 - [ ] **PID-EPIC-118** [light]🔧 | readme-trust-drift — README's public-trust copy trails the code. Discovery supplied by audit-repo 2026-12-10. Surfaced by audit-repo 2026-12-10 (Theme: Docs trail the code at the trust edge).
   - [ ] **PID-118.2** [light]🔧 | readme-security-and-states — §Security says the docker trust check guards "a docker-kill" (PID-097 removed that route; `docker` runs only for Containers-tab listing/stats); §Menu Bar States names a "ghost outline"/"filled icon" and "Safe kills"/"Review items" where `AppDelegate.updateIcon` draws `cpu` / `cpu.fill` / `arrow.2.circlepath` / `exclamationmark.triangle` (failed `ps`, [[PID-117.5]]), red = sweepable strays, yellow = strays none sweepable.
   - [ ] **PID-118.N** [light]🔧 | readme-trust-drift audit
+- [ ] **PID-123** [light] | agents-conventions-split — From natabula fleet audit 2026-12-11 (@4423554): `AGENTS.md:32-45` (`§Conventions`) runs about 2,092 words in 31 lines, mostly a `PidlyseCore` module map with PID-task history. Move the map to `docs/` behind a one-line pointer and keep only the local rules an agent must see before editing (no kill without user action, the SIGTERM grace period, no kill verb in the URL scheme).
 
 ## Future Opportunities
 
