@@ -146,7 +146,7 @@ private func commandClean() -> Int32 {
     let sweepable = scan.items.filter { isSweepable($0, portScanUnavailable: scan.portScanUnavailable) }
     guard !sweepable.isEmpty else {
         // A failed cwd scan (PID-117.2), or a failed port scan that held back rows a
-        // sweep would otherwise take (PID-090, the app's `isSweepPausedByPortScan`),
+        // sweep would otherwise take (PID-090; the app's `sweepPauseNote` folds the same),
         // is not a clean result.
         let portScanPaused = scan.portScanUnavailable
             && scan.items.contains(where: { isSweepable($0, portScanUnavailable: false) })

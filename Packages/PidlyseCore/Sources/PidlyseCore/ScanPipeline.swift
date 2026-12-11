@@ -179,7 +179,7 @@ public enum ScanPipeline {
     }
 
     /// The one sentence every surface shows while a port-scan failure blocks the
-    /// sweep (PID-090): the popover note and `pidlyse clean`.
+    /// sweep (PID-090): the popover note, the Shortcut dialog, and `pidlyse clean`.
     public static let portScanUnavailableNote =
         "Port scan unavailable — the sweep is paused until a scan reads ports again."
 
@@ -203,7 +203,7 @@ public enum ScanPipeline {
     }
 
     /// The one sentence every surface shows while a cwd-scan failure blocks the sweep
-    /// (PID-117.2): `pidlyse clean` today, the popover and Shortcut dialog with PID-117.4.
+    /// (PID-117.2): the popover note, the Shortcut dialog (PID-117.4), and `pidlyse clean`.
     public static let cwdScanUnavailableNote =
         "Working-directory scan unavailable — the sweep is paused until a scan reads them again (protected projects can't be told apart)."
 }

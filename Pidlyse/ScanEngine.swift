@@ -581,10 +581,14 @@ final class ScanEngine: ObservableObject {
             && killPhase(for: item) == nil
     }
 
-    /// A failed port scan is what holds back rows a sweep would otherwise take
-    /// (PID-090): the one condition the popover note and the Shortcut dialog show `ScanPipeline.portScanUnavailableNote` on.
-    var isSweepPausedByPortScan: Bool {
-        portScanUnavailable && items.contains { isSweepable($0, portScanUnavailable: false) }
+    /// Why a failed scan input paused the sweep, or nil: the one note the popover and
+    /// the Shortcut dialog show. A cwd scan with no answer always pauses it (PID-117.2);
+    /// a failed port scan only when it holds back rows a healthy scan would sweep
+    /// (PID-090). Folded by the same `CLICore.cleanPauseNote` as `pidlyse clean` (PID-117.4).
+    var sweepPauseNote: String? {
+        CLICore.cleanPauseNote(
+            cwdScanUnavailable: cwdScanUnavailable,
+            portScanPaused: portScanUnavailable && items.contains { isSweepable($0, portScanUnavailable: false) })
     }
 
     /// The "Clean all" sweep set: likely strays (PID-086.2) minus high-risk rows,

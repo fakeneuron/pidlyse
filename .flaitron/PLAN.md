@@ -11,13 +11,14 @@ See [`SPEC.md`](../SPEC.md) for the canonical workflow contract.
 - [ ] **PID-EPIC-117** [heavy]🧠 | scan-input-fail-closed — Make every scan input the sweep depends on fail closed, as PID-090/093 did for the port scan: a cwd `lsof` or `ps` that gives no answer pauses the sweep or reports a failed scan, never reads as "nothing protected" or "no strays". Discovery supplied by audit-repo 2026-12-10. Surfaced by audit-repo 2026-12-10 (Theme: Fail-closed coverage is per-input, not per-scan).
   - [x] **PID-117.2** [moderate]🧩 [unattended] | cwd-scan-fail-closed — Completed 2026-12-10.
   - [x] **PID-117.3** [moderate]🧩 | protect-by-member-cwd — Completed 2026-12-10.
-  - [ ] **PID-117.4** [light]🔧 | scan-pause-note — Generalize `ScanEngine.isSweepPausedByPortScan` to any failed scan input and show the .2 cwd pause in the popover (`MenuBarView.swift:225`) and the Clean Likely Strays dialog (`PidlyseApp.swift:67`) the way the port pause shows today.
+  - [x] **PID-117.4** [light]🔧 | scan-pause-note — Completed 2026-12-10.
   - [ ] **PID-117.5** [moderate]🧩 | ps-scan-unavailable — `ScanCore.runPS` moves to `Shell.runReporting`; an unanswered `ps` marks the snapshot unavailable instead of publishing an empty list, the icon and popover say the scan failed, and `pidlyse list` / `clean` exit non-zero. Decide in Phase 1 whether the engine keeps the previous items or clears them.
   - [ ] **PID-117.N** [heavy]🧠 | scan-input-fail-closed audit
 
 ## Medium
 
 - [ ] **PID-120** [moderate]🧩 | scoped-ignore-cwd-fail — While `cwdScanUnavailable` is set, `ScanCore.applyScopedIgnores` sees no cwds, so rows hidden by a cwd-scoped ignore reappear and can fire new-stray notifications. Decide whether to carry the last scan's result or hold their notifications; also fix the stale `ScanCore.swift:321` comment. Surfaced by the PID-117.2 review.
+- [ ] **PID-121** [moderate]🧩 | member-cwd-churn — `ScanPipeline.mayBeProtected` holds a whole group out of the sweep when any one member's cwd is missing while a project is protected. A member that exits between `ps` and `lsof` (a Chrome renderer) drops a session-ended group from Clean all with no 🔒 or note. Decide: skip members no longer alive, or surface why. Surfaced by the PID-117.4 review.
 
 ## Low
 

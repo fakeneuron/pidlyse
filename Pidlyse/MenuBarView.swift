@@ -222,8 +222,8 @@ struct MenuBarView: View {
                 .foregroundStyle(.red)
                 .disabled(sweepableStrayItems.isEmpty)
             }
-            if engine.isSweepPausedByPortScan {
-                Text(ScanPipeline.portScanUnavailableNote)
+            if let pauseNote = engine.sweepPauseNote {
+                Text(pauseNote)
                     .font(.caption).foregroundStyle(.secondary)
             }
             if let cleanReport {

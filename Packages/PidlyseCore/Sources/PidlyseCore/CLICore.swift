@@ -92,7 +92,8 @@ public enum CLICore {
     /// clean result. A cwd scan with no answer (PID-117.2) always pauses it — with no
     /// cwds, protection is unknown, so whether a healthy scan would sweep can't be
     /// asked — and wins over a port pause (PID-090), which is `portScanPaused` only
-    /// when it held back rows a healthy scan would sweep. Either one exits 1.
+    /// when it held back rows a healthy scan would sweep. Either one exits 1. The app's
+    /// `ScanEngine.sweepPauseNote` folds through this too (PID-117.4).
     public static func cleanPauseNote(cwdScanUnavailable: Bool, portScanPaused: Bool) -> String? {
         if cwdScanUnavailable { return ScanPipeline.cwdScanUnavailableNote }
         if portScanPaused { return ScanPipeline.portScanUnavailableNote }

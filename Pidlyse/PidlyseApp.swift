@@ -51,20 +51,20 @@ struct CleanSafeStraysIntent: AppIntent {
     static var openAppWhenRun = false
 
     func perform() async throws -> some IntentResult & ProvidesDialog {
-        let (report, sweepPaused): (KillReport, Bool) = await withCheckedContinuation { continuation in
+        let (report, pauseNote): (KillReport, String?) = await withCheckedContinuation { continuation in
             Task { @MainActor in
                 guard let engine = sharedEngine() else {
-                    continuation.resume(returning: (KillReport(items: [], phases: [:]), false))
+                    continuation.resume(returning: (KillReport(items: [], phases: [:]), nil))
                     return
                 }
                 engine.afterInitialScan {
-                    engine.cleanAllSafe { continuation.resume(returning: ($0, engine.isSweepPausedByPortScan)) }
+                    engine.cleanAllSafe { continuation.resume(returning: ($0, engine.sweepPauseNote)) }
                 }
             }
         }
-        // A failed port scan blocked the sweep (PID-090): say so, not "nothing to clean".
+        // A failed port or cwd scan blocked the sweep (PID-090, PID-117.4): say so, not "nothing to clean".
         let dialog: IntentDialog = report.requested == 0
-            ? (sweepPaused ? "\(ScanPipeline.portScanUnavailableNote)" : "No likely strays to clean.")
+            ? (pauseNote.map { IntentDialog(stringLiteral: $0) } ?? "No likely strays to clean.")
             : "\(report.summaryLine)."
         return .result(dialog: dialog)
     }

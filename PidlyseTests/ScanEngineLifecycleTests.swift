@@ -448,11 +448,11 @@ final class ScanEngineLifecycleTests: XCTestCase {
         XCTAssertEqual(engine.items.map(\.pid), [10], "still listed")
         XCTAssertEqual(engine.killability(stray), .killable, "its own ✕ still works")
         XCTAssertTrue(engine.sweepableStrays.isEmpty)
-        XCTAssertTrue(engine.isSweepPausedByPortScan)
+        XCTAssertEqual(engine.sweepPauseNote, ScanPipeline.portScanUnavailableNote)
 
         scanAndWait(engine)
         XCTAssertFalse(engine.portScanUnavailable)
-        XCTAssertFalse(engine.isSweepPausedByPortScan)
+        XCTAssertNil(engine.sweepPauseNote)
         XCTAssertEqual(engine.sweepableStrays.map(\.pid), [10])
     }
 
@@ -464,7 +464,7 @@ final class ScanEngineLifecycleTests: XCTestCase {
         scanAndWait(engine)
 
         XCTAssertTrue(engine.portScanUnavailable)
-        XCTAssertFalse(engine.isSweepPausedByPortScan)
+        XCTAssertNil(engine.sweepPauseNote)
     }
 
     func testUnavailableCwdScanBlocksTheSweepUntilAHealthyScan() {
@@ -481,10 +481,23 @@ final class ScanEngineLifecycleTests: XCTestCase {
         XCTAssertEqual(engine.killability(stray), .killable, "its own ✕ still works")
         XCTAssertFalse(engine.isSweepable(stray))
         XCTAssertTrue(engine.sweepableStrays.isEmpty)
+        XCTAssertEqual(engine.sweepPauseNote, ScanPipeline.cwdScanUnavailableNote)
 
         scanAndWait(engine)
         XCTAssertFalse(engine.cwdScanUnavailable)
+        XCTAssertNil(engine.sweepPauseNote)
         XCTAssertEqual(engine.sweepableStrays.map(\.pid), [10])
+    }
+
+    func testUnavailableCwdScanNoteWinsOverAPortPause() {
+        // PID-117.4: same precedence as `pidlyse clean` — the cwd pause is the wider one.
+        var blind = snapshot([item(10, tier: .moderate)])
+        blind.cwdScanUnavailable = true
+        blind.portScanUnavailable = true
+        let engine = makeEngine(FakeSource(blind))
+        scanAndWait(engine)
+
+        XCTAssertEqual(engine.sweepPauseNote, ScanPipeline.cwdScanUnavailableNote)
     }
 
     func testIsSweepableFoldsVerdictProtectedOwnerAndKillPhase() {
