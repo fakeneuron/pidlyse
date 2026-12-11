@@ -47,19 +47,25 @@ public struct ScanSnapshot {
     /// answer: no row's protection can be ruled out, and the sweep admits nothing.
     public var cwdScanUnavailable: Bool
     public var processTable: [Int32: ProcessNode]
+    /// The `ps` enumeration gave no answer (PID-117.5), so `items` is empty for want
+    /// of an answer, not because nothing runs. A consumer reports a failed scan, and
+    /// the app keeps its previous rows rather than publishing this empty list.
+    public var psScanUnavailable: Bool
 
     public init(items: [ProcessItem],
                 listeningPorts: [Int32: Set<Int>] = [:],
                 portScanUnavailable: Bool = false,
                 cwds: [Int32: ProcessCwd] = [:],
                 cwdScanUnavailable: Bool = false,
-                processTable: [Int32: ProcessNode] = [:]) {
+                processTable: [Int32: ProcessNode] = [:],
+                psScanUnavailable: Bool = false) {
         self.items = items
         self.listeningPorts = listeningPorts
         self.portScanUnavailable = portScanUnavailable
         self.cwds = cwds
         self.cwdScanUnavailable = cwdScanUnavailable
         self.processTable = processTable
+        self.psScanUnavailable = psScanUnavailable
     }
 }
 
@@ -82,10 +88,17 @@ public enum ScanPipeline {
         // the per-row port hint (PID-036.3). Nil means no data (PID-090).
         let scannedPorts = PortRegistry.scanListeningPorts()
         let portMap = scannedPorts ?? [:]
+        // Nil means `ps` gave no answer (PID-117.5): a failed scan, so nothing below
+        // has rows to resolve.
+        guard let psOutput = ScanCore.scanPS() else {
+            return ScanSnapshot(items: [], listeningPorts: portMap, portScanUnavailable: scannedPorts == nil,
+                                psScanUnavailable: true)
+        }
         // The start time lets the kill path detect a recycled PID (PID-35.3); the
         // owner uid lets a foreign-owned row show as unkillable pre-click (PID-62.3);
         // the real argv keeps a spaced path whole for the row name (PID-087).
         let items = ScanCore.enumerate(elapsedThreshold: request.elapsedThreshold,
+                                       psOutput: psOutput,
                                        registeredPIDs: Set(portMap.keys),
                                        portScanUnavailable: scannedPorts == nil,
                                        ignoredNames: request.globalIgnores,
@@ -201,6 +214,12 @@ public enum ScanPipeline {
         !cwdScanUnavailable && verdict.isStray && riskTier != .high && !mayBeProtected && !isPortBound
             && killability == .killable
     }
+
+    /// The one sentence every surface shows while a failed `ps` leaves the scan with
+    /// no process list (PID-117.5): the popover, the Shortcut dialog, and `pidlyse
+    /// list` / `clean` / `kill`. Wins over the cwd and port notes.
+    public static let psScanUnavailableNote =
+        "Process scan failed — `ps` gave no answer, so nothing listed is current and the sweep is paused until a scan reads processes again."
 
     /// The one sentence every surface shows while a cwd-scan failure blocks the sweep
     /// (PID-117.2): the popover note, the Shortcut dialog (PID-117.4), and `pidlyse clean`.

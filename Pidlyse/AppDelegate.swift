@@ -79,7 +79,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     /// Native menu bar icon: spinner while scanning, filled cpu + count badge when
-    /// likely strays exist, outline cpu when none do. The badge counts likely strays
+    /// likely strays exist, outline cpu when none do, a warning triangle when the last
+    /// scan's `ps` gave no answer (PID-117.5). The badge counts likely strays
     /// (PID-086.4): red when "Clean all" would sweep some, yellow when every one needs
     /// a per-row call. The cpu glyph is a template image
     /// (auto-adapts to light/dark menu bar); the count keeps its color. When the
@@ -102,6 +103,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let badge: (count: Int, color: NSColor)?
         if engine.isScanning {
             symbol = "arrow.2.circlepath"; badge = nil
+        } else if engine.psScanUnavailable {
+            symbol = "exclamationmark.triangle"; badge = nil
         } else if strayCount > 0 {
             symbol = "cpu.fill"; badge = (strayCount, hasSweepable ? .systemRed : .systemYellow)
         } else {

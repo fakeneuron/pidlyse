@@ -3,6 +3,21 @@ import XCTest
 
 final class ScanCoreTests: XCTestCase {
 
+    // MARK: - scanPS (PID-117.5)
+
+    func testScanPS_answeredRunIsTheTable() {
+        let table = "  10     1 01:00:00 ??   0.0  1024   node a.js\n"
+        XCTAssertEqual(ScanCore.scanPS(ps: (output: table, ok: true, finished: true)), table)
+    }
+
+    func testScanPS_unansweredOrFailedRunIsNoAnswer() {
+        XCTAssertNil(ScanCore.scanPS(ps: (output: "", ok: false, finished: false)), "expired / failed to launch")
+        XCTAssertNil(ScanCore.scanPS(ps: (output: "", ok: false, finished: true)),
+                     "a finished ps -ax that exits non-zero has no table to give")
+        XCTAssertNil(ScanCore.scanPS(ps: (output: " \n", ok: true, finished: true)),
+                     "an empty table is no answer (Shell's undecodable-stdout case too)")
+    }
+
     // MARK: - parsePSLine
 
     func testParsePSLine_withSpacesInArgs() {

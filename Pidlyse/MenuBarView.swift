@@ -170,8 +170,9 @@ struct MenuBarView: View {
         .padding(.bottom, 6)
     }
 
+    /// A failed `ps` with no earlier scan to keep up is not an empty system (PID-117.5).
     private var emptyState: some View {
-        Text("No dev processes running.")
+        Text(engine.psScanUnavailable ? ScanPipeline.psScanUnavailableNote : "No dev processes running.")
             .font(.caption)
             .foregroundStyle(.secondary)
             .frame(maxWidth: .infinity)

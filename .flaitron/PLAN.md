@@ -12,7 +12,7 @@ See [`SPEC.md`](../SPEC.md) for the canonical workflow contract.
   - [x] **PID-117.2** [moderate]🧩 [unattended] | cwd-scan-fail-closed — Completed 2026-12-10.
   - [x] **PID-117.3** [moderate]🧩 | protect-by-member-cwd — Completed 2026-12-10.
   - [x] **PID-117.4** [light]🔧 | scan-pause-note — Completed 2026-12-10.
-  - [ ] **PID-117.5** [moderate]🧩 | ps-scan-unavailable — `ScanCore.runPS` moves to `Shell.runReporting`; an unanswered `ps` marks the snapshot unavailable instead of publishing an empty list, the icon and popover say the scan failed, and `pidlyse list` / `clean` exit non-zero. Decide in Phase 1 whether the engine keeps the previous items or clears them.
+  - [x] **PID-117.5** [moderate]🧩 | ps-scan-unavailable — Completed 2026-12-11.
   - [ ] **PID-117.N** [heavy]🧠 | scan-input-fail-closed audit
 
 ## Medium

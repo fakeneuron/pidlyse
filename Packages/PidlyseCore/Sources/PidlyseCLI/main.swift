@@ -38,7 +38,9 @@ private struct Settings {
 /// back, adding rows whose cwd didn't resolve while a project is protected
 /// (PID-119); `listeningPorts` feeds the port-bound sweep
 /// exclusion (PID-088), and `portScanUnavailable` / `cwdScanUnavailable` block it
-/// when that scan's port or cwd `lsof` gave no answer (PID-090, PID-117.2).
+/// when that scan's port or cwd `lsof` gave no answer (PID-090, PID-117.2);
+/// `psScanUnavailable` marks a scan whose `ps` gave no answer (PID-117.5), so its
+/// empty `items` is a failure, not a clean result.
 private struct ScanResult {
     let items: [ProcessItem]
     let cwds: [Int32: ProcessCwd]
@@ -48,6 +50,7 @@ private struct ScanResult {
     let protectedPIDs: Set<Int32>
     let mayBeProtectedPIDs: Set<Int32>
     let verdicts: [Int32: StrayVerdict]
+    let psScanUnavailable: Bool
 }
 
 private func runScan(_ settings: Settings) -> ScanResult {
@@ -67,7 +70,8 @@ private func runScan(_ settings: Settings) -> ScanResult {
                       listeningPorts: snapshot.listeningPorts,
                       portScanUnavailable: snapshot.portScanUnavailable,
                       cwdScanUnavailable: snapshot.cwdScanUnavailable, protectedPIDs: protectedPIDs,
-                      mayBeProtectedPIDs: mayBeProtectedPIDs, verdicts: verdicts)
+                      mayBeProtectedPIDs: mayBeProtectedPIDs, verdicts: verdicts,
+                      psScanUnavailable: snapshot.psScanUnavailable)
 }
 
 /// Kill `items` concurrently and block until every grace period resolves —
@@ -111,6 +115,11 @@ private func printErr(_ message: String) {
 
 private func commandList(showAll: Bool) -> Int32 {
     let scan = runScan(Settings.load())
+    // No process list is a failed scan, not "no strays" (PID-117.5).
+    if scan.psScanUnavailable {
+        printErr("pidlyse: \(ScanPipeline.psScanUnavailableNote)")
+        return 1
+    }
     // Without cwds no row shows 🔒 or a project, so say why (PID-117.2).
     if scan.cwdScanUnavailable { printErr("pidlyse: \(ScanPipeline.cwdScanUnavailableNote)") }
     let items = CLICore.listItems(scan.items, verdicts: scan.verdicts, showAll: showAll)
@@ -145,12 +154,13 @@ private func commandClean() -> Int32 {
     }
     let sweepable = scan.items.filter { isSweepable($0, portScanUnavailable: scan.portScanUnavailable) }
     guard !sweepable.isEmpty else {
-        // A failed cwd scan (PID-117.2), or a failed port scan that held back rows a
+        // A failed `ps` (PID-117.5) or cwd scan (PID-117.2), or a failed port scan that held back rows a
         // sweep would otherwise take (PID-090; the app's `sweepPauseNote` folds the same),
         // is not a clean result.
         let portScanPaused = scan.portScanUnavailable
             && scan.items.contains(where: { isSweepable($0, portScanUnavailable: false) })
-        if let note = CLICore.cleanPauseNote(cwdScanUnavailable: scan.cwdScanUnavailable,
+        if let note = CLICore.cleanPauseNote(psScanUnavailable: scan.psScanUnavailable,
+                                             cwdScanUnavailable: scan.cwdScanUnavailable,
                                              portScanPaused: portScanPaused) {
             printErr("pidlyse: \(note)")
             return 1
@@ -175,6 +185,11 @@ private func commandClean() -> Int32 {
 
 private func commandKill(pid: Int32) -> Int32 {
     let scan = runScan(Settings.load())
+    // A failed `ps` has no candidates to match against — say so (PID-117.5).
+    if scan.psScanUnavailable {
+        printErr("pidlyse: \(ScanPipeline.psScanUnavailableNote)")
+        return 1
+    }
     // Only scanned candidates are killable: the identity token + classification
     // exist only for items the scan surfaced, and refusing arbitrary PIDs keeps
     // the tool scoped to what `pidlyse list --all` shows (any bucket — an explicit

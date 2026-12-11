@@ -41,6 +41,13 @@ final class ScanEngine: ObservableObject {
     /// protection can be ruled out, so nothing is swept until a scan reads cwds again.
     @Published private(set) var cwdScanUnavailable = false
 
+    /// This scan's `ps` gave no answer (PID-117.5). The engine keeps the previous
+    /// scan's rows, maps, and verdicts in place of the empty list, so while set they
+    /// are stale: the icon and popover say the scan failed, nothing is swept or
+    /// announced, and per-row ✕ still runs through the kill path's identity guard.
+    /// The next healthy scan clears it.
+    @Published private(set) var psScanUnavailable = false
+
     /// PID → its working-directory provenance (project label + abbreviated full path),
     /// captured at scan time (PID-038). Resolved once per scan via a single bulk `lsof`
     /// over the scanned PIDs; consumed by the row descriptor (showing the git-project
@@ -298,22 +305,13 @@ final class ScanEngine: ObservableObject {
             let snapshot = source(request)
             DispatchQueue.main.async {
                 guard let self else { return }
-                // Re-apply dismissals: a row dismissed while this scan ran isn't in
-                // the snapshot it started with, and must not come back (PID-62.5).
-                let visible = snapshot.items.filter { !ScanCore.isDismissed($0, by: self.dismissed) }
-                self.items = visible
-                self.listeningPorts = snapshot.listeningPorts
-                self.portScanUnavailable = snapshot.portScanUnavailable
-                self.cwds = snapshot.cwds
-                self.cwdScanUnavailable = snapshot.cwdScanUnavailable
-                self.processTable = snapshot.processTable
-                self.recordScanHistory(visible)
-                // After the history fold — idle reads this scan's sample too.
-                self.verdicts = StrayVerdict.derive(visible, cwds: snapshot.cwds,
-                                                    processTable: snapshot.processTable,
-                                                    isQuiet: self.hasSustainedLowCPU)
-                // After `cwds` is published — signatures are built from it.
-                self.recordRespawnHistory(visible)
+                // A failed `ps` publishes nothing but the flag: the previous scan stays
+                // up, and its histories aren't fed an empty scan (PID-117.5).
+                self.psScanUnavailable = snapshot.psScanUnavailable
+                let visible: [ProcessItem]? = snapshot.psScanUnavailable ? nil : self.publish(snapshot)
+                // A verified death still leaves the kept rows, or it would reappear as a
+                // live stray once its kill feedback lingers out.
+                if visible == nil { self.items.removeAll { self.killPhase(for: $0)?.isDeparted == true } }
                 self.isScanning = false
                 if !self.hasCompletedInitialScan {
                     self.hasCompletedInitialScan = true
@@ -322,13 +320,15 @@ final class ScanEngine: ObservableObject {
                     initialCompletions.forEach { $0() }
                 }
                 // After the verdicts — only likely strays notify (PID-086.4).
-                let strays = visible.filter { self.verdict($0).isStray }
-                let fresh = self.newStrays(strays)
-                if self.announcedStrays == nil ? !strays.isEmpty : !fresh.isEmpty {
-                    self.strayArrivals += 1
+                if let visible {
+                    let strays = visible.filter { self.verdict($0).isStray }
+                    let fresh = self.newStrays(strays)
+                    if self.announcedStrays == nil ? !strays.isEmpty : !fresh.isEmpty {
+                        self.strayArrivals += 1
+                    }
+                    self.announcedStrays = (self.announcedStrays ?? []).union(strays.map(Self.identity))
+                    self.fireNotificationIfNeeded(fresh)
                 }
-                self.announcedStrays = (self.announcedStrays ?? []).union(strays.map(Self.identity))
-                self.fireNotificationIfNeeded(fresh)
                 completions.forEach { $0() }
                 if self.rescanQueued {
                     self.rescanQueued = false
@@ -336,6 +336,28 @@ final class ScanEngine: ObservableObject {
                 }
             }
         }
+    }
+
+    /// Publish one answered scan's rows, maps, and verdicts, and feed the histories.
+    /// Returns the visible rows. Main thread only.
+    private func publish(_ snapshot: ScanSnapshot) -> [ProcessItem] {
+        // Re-apply dismissals: a row dismissed while this scan ran isn't in
+        // the snapshot it started with, and must not come back (PID-62.5).
+        let visible = snapshot.items.filter { !ScanCore.isDismissed($0, by: dismissed) }
+        items = visible
+        listeningPorts = snapshot.listeningPorts
+        portScanUnavailable = snapshot.portScanUnavailable
+        cwds = snapshot.cwds
+        cwdScanUnavailable = snapshot.cwdScanUnavailable
+        processTable = snapshot.processTable
+        recordScanHistory(visible)
+        // After the history fold — idle reads this scan's sample too.
+        verdicts = StrayVerdict.derive(visible, cwds: snapshot.cwds,
+                                       processTable: snapshot.processTable,
+                                       isQuiet: hasSustainedLowCPU)
+        // After `cwds` is published — signatures are built from it.
+        recordRespawnHistory(visible)
+        return visible
     }
 
     /// Run `completion` after the app's first scan has published. This bridges
@@ -561,7 +583,8 @@ final class ScanEngine: ObservableObject {
     /// Whether `item` belongs in a bulk sweep: the shared core predicate
     /// (`ScanPipeline.isSweepable` — a stray that isn't high-risk, protected, bound to
     /// a registered port, or unkillable; PID-079.6, PID-086.2, PID-088; a failed port
-    /// or cwd scan blocks it, PID-090, PID-117.2) fed with this session's facts. `sweepableStrays`
+    /// or cwd scan blocks it, PID-090, PID-117.2) fed with this session's facts. While a
+    /// failed `ps` leaves the previous rows up (PID-117.5), they are stale and nothing sweeps. `sweepableStrays`
     /// below and the popover's filtered variant both call it, so a row that shows no
     /// kill button can't still be swept by "Clean all" — nor can a row showing its
     /// kill's phase in place of the button.
@@ -571,7 +594,7 @@ final class ScanEngine: ObservableObject {
 
     private func isSweepable(_ item: ProcessItem, portScanUnavailable: Bool) -> Bool {
         // A row already being killed — or just answered — isn't swept again (PID-62.5).
-        ScanPipeline.isSweepable(verdict: verdict(item), riskTier: item.riskTier,
+        !psScanUnavailable && ScanPipeline.isSweepable(verdict: verdict(item), riskTier: item.riskTier,
                                  mayBeProtected: ScanPipeline.mayBeProtected(item, cwds: cwds,
                                                                              protectedProjects: protectedProjects),
                                  isPortBound: ScanPipeline.isPortBound(item, listeningPorts: listeningPorts,
@@ -582,11 +605,12 @@ final class ScanEngine: ObservableObject {
     }
 
     /// Why a failed scan input paused the sweep, or nil: the one note the popover and
-    /// the Shortcut dialog show. A cwd scan with no answer always pauses it (PID-117.2);
+    /// the Shortcut dialog show. A failed `ps` wins (PID-117.5). A cwd scan with no answer always pauses it (PID-117.2);
     /// a failed port scan only when it holds back rows a healthy scan would sweep
     /// (PID-090). Folded by the same `CLICore.cleanPauseNote` as `pidlyse clean` (PID-117.4).
     var sweepPauseNote: String? {
         CLICore.cleanPauseNote(
+            psScanUnavailable: psScanUnavailable,
             cwdScanUnavailable: cwdScanUnavailable,
             portScanPaused: portScanUnavailable && items.contains { isSweepable($0, portScanUnavailable: false) })
     }

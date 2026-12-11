@@ -89,12 +89,16 @@ public enum CLICore {
     }
 
     /// Why `clean` swept nothing despite candidates, or nil when an empty sweep is a
-    /// clean result. A cwd scan with no answer (PID-117.2) always pauses it — with no
+    /// clean result. A `ps` with no answer (PID-117.5) is a failed scan and wins over
+    /// everything: there are no rows to judge. A cwd scan with no answer (PID-117.2)
+    /// always pauses it — with no
     /// cwds, protection is unknown, so whether a healthy scan would sweep can't be
     /// asked — and wins over a port pause (PID-090), which is `portScanPaused` only
-    /// when it held back rows a healthy scan would sweep. Either one exits 1. The app's
+    /// when it held back rows a healthy scan would sweep. Any one exits 1. The app's
     /// `ScanEngine.sweepPauseNote` folds through this too (PID-117.4).
-    public static func cleanPauseNote(cwdScanUnavailable: Bool, portScanPaused: Bool) -> String? {
+    public static func cleanPauseNote(psScanUnavailable: Bool, cwdScanUnavailable: Bool,
+                                      portScanPaused: Bool) -> String? {
+        if psScanUnavailable { return ScanPipeline.psScanUnavailableNote }
         if cwdScanUnavailable { return ScanPipeline.cwdScanUnavailableNote }
         if portScanPaused { return ScanPipeline.portScanUnavailableNote }
         return nil

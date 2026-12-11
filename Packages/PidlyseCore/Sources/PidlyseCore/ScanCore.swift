@@ -12,9 +12,11 @@ public enum ScanCore {
 
     // MARK: - Enumeration
 
-    /// Parse + classify `ps` output into stray candidates. `psOutput`,
-    /// `registeredPIDs`, `ignoredNames`, and `dismissed` are injectable
-    /// for unit testing. When `registeredPIDs` is nil the live `lsof` query runs.
+    /// Parse + classify `ps` output into stray candidates. `psOutput` is required:
+    /// the live table comes from the finished-aware `scanPS` (PID-117.5), so a
+    /// `ps` with no answer never reads here as an empty table. `registeredPIDs`,
+    /// `ignoredNames`, and `dismissed` are injectable for unit testing. When
+    /// `registeredPIDs` is nil the live `lsof` query runs.
     /// `portScanUnavailable` says a caller-supplied `registeredPIDs` is empty for want
     /// of an answer (PID-093), so the classifier demotes every easy row; the live
     /// query reports the same fact itself when it gets no answer.
@@ -22,7 +24,7 @@ public enum ScanCore {
     /// names (`isDismissed`), or whose `detectedKind` is in `disabledKinds` (unless a
     /// custom rule matched it), are dropped.
     public static func enumerate(elapsedThreshold: TimeInterval = defaultElapsedThreshold,
-                                 psOutput: String? = nil,
+                                 psOutput: String,
                                  registeredPIDs: Set<Int32>? = nil,
                                  portScanUnavailable: Bool = false,
                                  ignoredNames: [String] = [],
@@ -32,7 +34,7 @@ public enum ScanCore {
                                  startTimeProvider: ((Int32) -> ProcStartTime?)? = nil,
                                  uidProvider: ((Int32) -> uid_t?)? = nil,
                                  argvProvider: ((Int32) -> [String]?)? = nil) -> [ProcessItem] {
-        let output = psOutput ?? runPS()
+        let output = psOutput
         let ports = resolvePorts(registeredPIDs: registeredPIDs, portScanUnavailable: portScanUnavailable)
         var all = output
             .split(separator: "\n", omittingEmptySubsequences: true)
@@ -500,7 +502,21 @@ public enum ScanCore {
 
     // MARK: - Process enumeration
 
-    public static func runPS() -> String {
-        Shell.run("/bin/ps", ["-axww", "-o", "pid=,ppid=,etime=,tty=,pcpu=,rss=,args="], timeout: Shell.Budget.ps).output
+    /// The scan's `ps` table, or nil when `ps` gave no answer (PID-117.5): it expired,
+    /// failed to launch (`Shell.runReporting`'s `finished`), exited non-zero, or printed
+    /// nothing. Unlike `lsof`, a finished `ps -ax` that exits non-zero or prints an empty
+    /// table has nothing true to say — the table always holds at least `ps` itself — so
+    /// it counts as no answer too (`Shell` also hands back `""` for stdout that isn't
+    /// UTF-8). `ps` is injectable for tests; nil runs the live query.
+    public static func scanPS(ps: (output: String, ok: Bool, finished: Bool)? = nil) -> String? {
+        let result = ps ?? runPS()
+        guard result.finished, result.ok,
+              !result.output.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return nil }
+        return result.output
+    }
+
+    static func runPS() -> (output: String, ok: Bool, finished: Bool) {
+        Shell.runReporting("/bin/ps", ["-axww", "-o", "pid=,ppid=,etime=,tty=,pcpu=,rss=,args="],
+                           timeout: Shell.Budget.ps)
     }
 }

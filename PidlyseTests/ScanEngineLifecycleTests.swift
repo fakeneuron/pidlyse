@@ -500,6 +500,78 @@ final class ScanEngineLifecycleTests: XCTestCase {
         XCTAssertEqual(engine.sweepPauseNote, ScanPipeline.cwdScanUnavailableNote)
     }
 
+    func testFailedPSKeepsThePreviousScanAndPausesUntilAHealthyScan() {
+        // PID-117.5: a `ps` with no answer is a failed scan, not an empty system.
+        let defaults = makeSuite()
+        defaults.set(true, forKey: "notificationsEnabled")
+        let stray = item(10, tier: .moderate)
+        let cwds = [Int32(10): ProcessCwd(label: "proj", fullPath: "~/code/proj")]
+        var failed = snapshot([])
+        failed.psScanUnavailable = true
+        let source = FakeSource(snapshot([stray], cwds: cwds), failed,
+                                snapshot([stray, item(20, command: "node b.js")], cwds: cwds))
+        var posted: [String] = []
+        let engine = makeEngine(source, defaults: defaults, notifier: { title, _ in posted.append(title) })
+        scanAndWait(engine)
+        XCTAssertEqual(engine.sweepableStrays.map(\.pid), [10])
+
+        scanAndWait(engine)
+        XCTAssertTrue(engine.psScanUnavailable)
+        XCTAssertFalse(engine.isScanning)
+        XCTAssertEqual(engine.items.map(\.pid), [10], "the previous rows stay up")
+        XCTAssertEqual(engine.cwds[10]?.label, "proj", "and their cwds")
+        XCTAssertEqual(engine.verdict(stray), .sessionEnded, "and their verdicts")
+        XCTAssertEqual(engine.killability(stray), .killable, "its own ✕ still works")
+        XCTAssertTrue(engine.sweepableStrays.isEmpty, "stale rows never sweep")
+        XCTAssertEqual(engine.sweepPauseNote, ScanPipeline.psScanUnavailableNote)
+
+        scanAndWait(engine)
+        XCTAssertFalse(engine.psScanUnavailable)
+        XCTAssertNil(engine.sweepPauseNote)
+        XCTAssertEqual(engine.sweepableStrays.map(\.pid), [10, 20])
+        XCTAssertEqual(posted, ["New likely stray"], "only 20 is new; the failed scan announced nothing")
+    }
+
+    func testKillUnderAFailedPSDropsTheDeadRowFromTheKeptScan() {
+        // PID-117.5 review: the kept rows must not resurrect a verified death once
+        // its kill feedback lingers out.
+        let gone = item(10)
+        let stuck = item(11)
+        var failed = snapshot([])
+        failed.psScanUnavailable = true
+        let engine = makeEngine(FakeSource(snapshot([gone, stuck]), failed), killer: { _, done in
+            DispatchQueue.main.async { done([10: .confirmed, 11: .survived]) }
+        })
+        scanAndWait(engine)
+
+        let reported = expectation(description: "kill reported")
+        engine.kill([gone, stuck]) { _ in reported.fulfill() }
+        wait(for: [reported], timeout: 5)
+        XCTAssertTrue(engine.psScanUnavailable)
+        XCTAssertEqual(engine.items.map(\.pid), [11], "the survivor stays; the dead row goes")
+        XCTAssertEqual(engine.departedItems.keys.sorted(), [10], "still lingers as departed")
+
+        drainMain(for: 0.4)
+        XCTAssertEqual(engine.items.map(\.pid), [11], "and doesn't come back after the linger")
+        waitForLoggedCleans(1)
+    }
+
+    func testFailedFirstPSStillReleasesInitialScanWaiters() {
+        // PID-117.5: a cold-launch Shortcut waits on the first scan; a failed one must
+        // still answer it, with the ps note rather than an empty clean result.
+        var failed = snapshot([])
+        failed.psScanUnavailable = true
+        failed.cwdScanUnavailable = true
+        let engine = makeEngine(FakeSource(failed))
+        let answered = expectation(description: "initial-scan waiter ran")
+        engine.afterInitialScan { answered.fulfill() }
+        engine.scan()
+        wait(for: [answered], timeout: 5)
+
+        XCTAssertTrue(engine.items.isEmpty)
+        XCTAssertEqual(engine.sweepPauseNote, ScanPipeline.psScanUnavailableNote, "wins over the cwd note")
+    }
+
     func testIsSweepableFoldsVerdictProtectedOwnerAndKillPhase() {
         // `item` rows are orphans with no tty → session ended (PID-086.2).
         let plain = item(10)

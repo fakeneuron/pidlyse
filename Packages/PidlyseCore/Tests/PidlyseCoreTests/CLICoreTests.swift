@@ -61,16 +61,32 @@ final class CLICoreTests: XCTestCase {
         // An unanswered cwd lsof is a failed scan, not an empty one.
         let unanswered = (output: "", ok: false, finished: false)
         let cwdScanUnavailable = CwdResolver.scanCwds(forPIDs: [100], lsof: unanswered) == nil
-        XCTAssertEqual(CLICore.cleanPauseNote(cwdScanUnavailable: cwdScanUnavailable, portScanPaused: false),
+        XCTAssertEqual(CLICore.cleanPauseNote(psScanUnavailable: false, cwdScanUnavailable: cwdScanUnavailable,
+                                              portScanPaused: false),
                        ScanPipeline.cwdScanUnavailableNote)
-        XCTAssertEqual(CLICore.cleanPauseNote(cwdScanUnavailable: true, portScanPaused: true),
+        XCTAssertEqual(CLICore.cleanPauseNote(psScanUnavailable: false, cwdScanUnavailable: true,
+                                              portScanPaused: true),
                        ScanPipeline.cwdScanUnavailableNote)
     }
 
+    func testCleanPauseNote_unansweredPSIsAFailedScanAndWins() {
+        // PID-117.5: no process list is a failed scan, never "nothing to clean".
+        let unanswered = (output: "", ok: false, finished: false)
+        let psScanUnavailable = ScanCore.scanPS(ps: unanswered) == nil
+        XCTAssertEqual(CLICore.cleanPauseNote(psScanUnavailable: psScanUnavailable, cwdScanUnavailable: false,
+                                              portScanPaused: false),
+                       ScanPipeline.psScanUnavailableNote)
+        XCTAssertEqual(CLICore.cleanPauseNote(psScanUnavailable: true, cwdScanUnavailable: true,
+                                              portScanPaused: true),
+                       ScanPipeline.psScanUnavailableNote)
+    }
+
     func testCleanPauseNote_portPauseAndCleanResult() {
-        XCTAssertEqual(CLICore.cleanPauseNote(cwdScanUnavailable: false, portScanPaused: true),
+        XCTAssertEqual(CLICore.cleanPauseNote(psScanUnavailable: false, cwdScanUnavailable: false,
+                                              portScanPaused: true),
                        ScanPipeline.portScanUnavailableNote)
-        XCTAssertNil(CLICore.cleanPauseNote(cwdScanUnavailable: false, portScanPaused: false),
+        XCTAssertNil(CLICore.cleanPauseNote(psScanUnavailable: false, cwdScanUnavailable: false,
+                                            portScanPaused: false),
                      "an empty sweep on a healthy scan is a clean result")
     }
 
