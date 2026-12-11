@@ -95,8 +95,10 @@ public enum ScanPipeline {
                                        startTimeProvider: KillCore.startTime,
                                        uidProvider: KillCore.ownerUID,
                                        argvProvider: KillCore.argv)
-        // One bulk lsof over the matched PIDs (PID-038). Nil means no answer (PID-117.2).
-        let scannedCwds = CwdResolver.scanCwds(forPIDs: items.map { $0.pid })
+        // One bulk lsof over the matched PIDs (PID-038), group members included so a
+        // member under a protected tree protects its row (PID-117.3). Nil means no
+        // answer (PID-117.2).
+        let scannedCwds = CwdResolver.scanCwds(forPIDs: items.flatMap { [$0.pid] + $0.members.map(\.pid) })
         let cwdMap = scannedCwds ?? [:]
         // One bulk `ps` the inspector's parent chain walks to launchd (PID-52.2).
         let procTable = includeProcessTable ? AncestryResolver.processTable() : [:]
@@ -116,28 +118,38 @@ public enum ScanPipeline {
 
     // MARK: - Sweep predicates
 
-    /// Whether `item`'s resolved cwd sits under a protected project tree (PID-54.4).
-    /// The 🔒 overlay, never a classification change. False when the cwd didn't
-    /// resolve — the sweep asks `mayBeProtected` instead. Entries match in any
-    /// accepted form (`CwdResolver.covers`, PID-105).
+    /// The protected entries covering a resolved cwd of `item` or of any process folded
+    /// into its row (PID-117.3): a root launched outside a protected tree
+    /// (`npm --prefix ~/code/proj run dev` from `~`) is still locked by a member that
+    /// runs inside it. Entries match in any accepted form (`CwdResolver.covers`, PID-105).
+    public static func coveringEntries(_ item: ProcessItem,
+                                       cwds: [Int32: ProcessCwd],
+                                       protectedProjects: [String]) -> [String] {
+        let paths = ([item] + item.members).compactMap { cwds[$0.pid]?.fullPath }
+        return protectedProjects.filter { entry in paths.contains { CwdResolver.covers(entry: entry, cwd: $0) } }
+    }
+
+    /// Whether `item`, or any process folded into its row, has a resolved cwd under a
+    /// protected project tree (PID-54.4, PID-117.3). The 🔒 overlay, never a
+    /// classification change. A cwd that didn't resolve counts for nothing here — the
+    /// sweep asks `mayBeProtected` instead.
     public static func isProtected(_ item: ProcessItem,
                                    cwds: [Int32: ProcessCwd],
                                    protectedProjects: [String]) -> Bool {
-        guard let cwd = cwds[item.pid]?.fullPath else { return false }
-        return protectedProjects.contains { CwdResolver.covers(entry: $0, cwd: cwd) }
+        !coveringEntries(item, cwds: cwds, protectedProjects: protectedProjects).isEmpty
     }
 
     /// Whether the sweep must treat `item` as protected (PID-119): it is protected, or
-    /// its cwd didn't resolve while some project is protected, so protection can't be
-    /// ruled out. A finished cwd `lsof` that omits a live PID is the case; with no
-    /// protected entries (blank lines protect nothing) there is nothing to rule out.
-    /// A whole unanswered scan is `cwdScanUnavailable` (PID-117.2).
+    /// its cwd or a group member's (PID-117.3) didn't resolve while some project is
+    /// protected, so protection can't be ruled out. A finished cwd `lsof` that omits a
+    /// live PID is the case; with no protected entries (blank lines protect nothing)
+    /// there is nothing to rule out. A whole unanswered scan is `cwdScanUnavailable`
+    /// (PID-117.2).
     public static func mayBeProtected(_ item: ProcessItem,
                                       cwds: [Int32: ProcessCwd],
                                       protectedProjects: [String]) -> Bool {
-        guard cwds[item.pid] == nil else {
-            return isProtected(item, cwds: cwds, protectedProjects: protectedProjects)
-        }
+        if isProtected(item, cwds: cwds, protectedProjects: protectedProjects) { return true }
+        guard ([item] + item.members).contains(where: { cwds[$0.pid] == nil }) else { return false }
         return protectedProjects.contains { !$0.trimmingCharacters(in: .whitespaces).isEmpty }
     }
 

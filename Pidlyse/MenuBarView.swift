@@ -458,21 +458,26 @@ struct MenuBarView: View {
         // Protection is only meaningful for rows "Clean all" can take, so the toggle is
         // gated there (PID-54.4, PID-086.4).
         // A broader entry (`~/code`) covering the row also protects other projects, so
-        // the row never removes it (PID-112): it is named, disabled, for Settings.
-        if isProtectable(item), let cwd = engine.cwds[item.pid] {
-            let entries = ScanPipeline.protectionEntries(for: cwd, protectedProjects: engine.protectedProjects)
-            if !entries.own.isEmpty {
-                // With a parent still covering it the row stays locked, so say what the click does.
-                Button(entries.inherited.isEmpty ? "Un-protect this project"
-                                                 : "Remove this project\u{2019}s own protection entry") {
+        // the row never removes it (PID-112): it is named, disabled, for Settings. So is
+        // an entry covering only a group member's cwd (PID-117.3): the row's toggle
+        // reads the root's cwd and can't remove it.
+        if isProtectable(item) {
+            let cwd = engine.cwds[item.pid]
+            let own = cwd.map { ScanPipeline.protectionEntries(for: $0, protectedProjects: engine.protectedProjects).own } ?? []
+            let others = ScanPipeline.coveringEntries(item, cwds: engine.cwds, protectedProjects: engine.protectedProjects)
+                .filter { !own.contains($0) }
+            if !own.isEmpty {
+                // With another entry still covering it the row stays locked, so say what the click does.
+                Button(others.isEmpty ? "Un-protect this project"
+                                      : "Remove this project\u{2019}s own protection entry") {
                     toggleProtected(item)
                 }
-            } else if entries.inherited.isEmpty {
+            } else if others.isEmpty, cwd != nil {
                 Button("Protect this project (keep out of \u{201C}Clean all\u{201D})") { toggleProtected(item) }
             }
-            if !entries.inherited.isEmpty {
-                let parents = entries.inherited.map { $0.trimmingCharacters(in: .whitespaces) }
-                Button("Protected by \(parents.joined(separator: ", ")) (edit in Settings)") {}
+            if !others.isEmpty {
+                let names = others.map { $0.trimmingCharacters(in: .whitespaces) }
+                Button("Protected by \(names.joined(separator: ", ")) (edit in Settings)") {}
                     .disabled(true)
             }
         }
@@ -660,7 +665,6 @@ struct MenuBarView: View {
     private func isProtected(_ item: ProcessItem) -> Bool {
         engine.isProtected(item)
     }
-
     /// Toggle protection for `item`'s project. Protecting seeds the row's project root
     /// (falling back to its exact cwd outside a repo); un-protecting removes only the
     /// row's own entries, never a broader parent that protects other projects (PID-112).

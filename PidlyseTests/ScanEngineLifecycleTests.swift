@@ -551,6 +551,28 @@ final class ScanEngineLifecycleTests: XCTestCase {
         XCTAssertEqual(engine.sweepableStrays.map(\.pid), [10])
     }
 
+    func testGroupRowIsLockedByAMemberUnderAProtectedTree() {
+        // PID-117.3: `npm --prefix ~/code/proj run dev` from `~` — the root's cwd is home,
+        // its member runs inside the protected project.
+        let base = item(10, command: "npm run dev")
+        let group = ProcessItem(pid: base.pid, ppid: base.ppid, command: base.command, elapsed: base.elapsed,
+                                tty: base.tty, kind: base.kind, riskTier: base.riskTier,
+                                cpuPercent: 0, rssKB: 1024, startTime: base.startTime, uid: base.uid,
+                                members: [item(11)])
+        let source = FakeSource(snapshot([group], cwds: [
+            10: ProcessCwd(label: "~", fullPath: "~"),
+            11: ProcessCwd(label: "proj", fullPath: "~/code/proj"),
+        ]))
+        let engine = makeEngine(source)
+        scanAndWait(engine)
+        XCTAssertTrue(engine.isSweepable(group), "nothing protected yet")
+
+        engine.protectedProjects = ["~/code/proj"]
+        XCTAssertTrue(engine.isProtected(group), "the row shows 🔒")
+        XCTAssertFalse(engine.isSweepable(group))
+        XCTAssertTrue(engine.sweepableStrays.isEmpty)
+    }
+
     // MARK: - Strays-first popover feeds (PID-086.4)
 
     func testDepartedRowKeepsItsKillTimeVerdict() {

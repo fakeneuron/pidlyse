@@ -117,6 +117,44 @@ final class ScanPipelineTests: XCTestCase {
                        "a blank line protects nothing, so it rules nothing out")
     }
 
+    // MARK: - Group members (PID-117.3)
+
+    /// `npm --prefix ~/code/proj run dev` launched from `~`: the root's cwd is home,
+    /// its vite member runs inside the project.
+    private func group(memberPID: Int32 = 11) -> ProcessItem {
+        ProcessItem(pid: 10, ppid: 1, command: "npm run dev", elapsed: 0, tty: "??",
+                    kind: .npm, riskTier: .moderate, cpuPercent: 0, rssKB: 0,
+                    members: [item(memberPID)])
+    }
+
+    func testIsProtected_aMemberUnderAProtectedTreeLocksTheRow() {
+        let cwds: [Int32: ProcessCwd] = [10: ProcessCwd(label: "~", fullPath: "~"),
+                                         11: ProcessCwd(label: "proj", fullPath: "~/code/proj")]
+        XCTAssertTrue(ScanPipeline.isProtected(group(), cwds: cwds, protectedProjects: ["~/code/proj"]))
+        XCTAssertTrue(ScanPipeline.mayBeProtected(group(), cwds: cwds, protectedProjects: ["~/code/proj"]))
+        XCTAssertEqual(ScanPipeline.coveringEntries(group(), cwds: cwds,
+                                                    protectedProjects: ["~/code/proj", "~/code/other"]),
+                       ["~/code/proj"])
+    }
+
+    func testIsProtected_membersOutsideEveryTreeLeaveTheRowFree() {
+        let cwds: [Int32: ProcessCwd] = [10: ProcessCwd(label: "~", fullPath: "~"),
+                                         11: ProcessCwd(label: "free", fullPath: "~/code/free")]
+        XCTAssertFalse(ScanPipeline.isProtected(group(), cwds: cwds, protectedProjects: ["~/code/proj"]))
+        XCTAssertFalse(ScanPipeline.mayBeProtected(group(), cwds: cwds, protectedProjects: ["~/code/proj"]))
+        XCTAssertTrue(ScanPipeline.coveringEntries(group(), cwds: cwds, protectedProjects: ["~/code/proj"]).isEmpty)
+    }
+
+    func testMayBeProtected_aMemberWithNoCwdHoldsTheRowWhileAProjectIsProtected() {
+        // The root resolved outside every tree; the member's cwd is missing (PID-119 rule).
+        let cwds: [Int32: ProcessCwd] = [10: ProcessCwd(label: "~", fullPath: "~")]
+        XCTAssertFalse(ScanPipeline.isProtected(group(), cwds: cwds, protectedProjects: ["~/code/proj"]),
+                       "no 🔒 without a cwd that shows it")
+        XCTAssertTrue(ScanPipeline.mayBeProtected(group(), cwds: cwds, protectedProjects: ["~/code/proj"]))
+        XCTAssertFalse(ScanPipeline.mayBeProtected(group(), cwds: cwds, protectedProjects: []),
+                       "nothing protected, nothing to rule out")
+    }
+
     func testIsProtected_noProtectedProjects() {
         let cwds: [Int32: ProcessCwd] = [10: ProcessCwd(label: "proj", fullPath: "~/code/proj")]
         XCTAssertFalse(ScanPipeline.isProtected(item(10), cwds: cwds, protectedProjects: []))

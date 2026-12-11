@@ -543,8 +543,9 @@ final class ScanEngine: ObservableObject {
 
     // MARK: - Headless clean action (PID-58.2)
 
-    /// Whether `item`'s resolved working directory sits under a protected project
-    /// tree (PID-54.4), against the live settings and the last scan's cwds. The
+    /// Whether `item`'s resolved working directory, or a group member's (PID-117.3),
+    /// sits under a protected project tree (PID-54.4), against the live settings and
+    /// the last scan's cwds. The
     /// popover ("Clean all") and the headless sweep both read it; the predicate
     /// itself is `ScanPipeline.isProtected`, shared with the CLI (PID-079.6).
     func isProtected(_ item: ProcessItem) -> Bool {
