@@ -17,7 +17,6 @@ See [`SPEC.md`](../SPEC.md) for the canonical workflow contract.
 ## Low
 
 - [ ] **PID-092** [light] | readme-screenshots — Re-record `docs/screenshots/popover.png` and `clean-all.gif`: both date from 2026-07-03 and show the pre-[[PID-EPIC-086]] popover (PID-titled rows, kind groups, a Needs review section). Operator-recorded; refresh the alt text if the framing changes. From [[PID-086.N]] audit.
-- [ ] **PID-123** [light] | agents-conventions-split — From natabula fleet audit 2026-12-11 (@4423554): `AGENTS.md:32-45` (`§Conventions`) runs about 2,092 words in 31 lines, mostly a `PidlyseCore` module map with PID-task history. Move the map to `docs/` behind a one-line pointer and keep only the local rules an agent must see before editing (no kill without user action, the SIGTERM grace period, no kill verb in the URL scheme).
 
 ## Future Opportunities
 
@@ -25,6 +24,7 @@ See [`SPEC.md`](../SPEC.md) for the canonical workflow contract.
 
 ## Completed
 
+- [x] **PID-123** [light] | agents-conventions-split — Completed 2026-12-11.
 - [x] **PID-EPIC-118** [light]🔧 | readme-trust-drift — Completed 2026-12-11.
   - [x] **PID-118.2** [light]🔧 | readme-security-and-states — Completed 2026-12-11.
   - [x] **PID-118.N** [light]🔧 | readme-trust-drift audit — Completed 2026-12-11.
