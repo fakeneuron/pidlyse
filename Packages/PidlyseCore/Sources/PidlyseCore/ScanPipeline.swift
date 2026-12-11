@@ -222,7 +222,8 @@ public enum ScanPipeline {
         "Process scan failed — `ps` gave no answer, so nothing listed is current and the sweep is paused until a scan reads processes again."
 
     /// The one sentence every surface shows while a cwd-scan failure blocks the sweep
-    /// (PID-117.2): the popover note, the Shortcut dialog (PID-117.4), and `pidlyse clean`.
+    /// (PID-117.2): the popover note, the Shortcut dialog (PID-117.4), and `pidlyse clean`
+    /// (`pidlyse list` prints it as a warning).
     public static let cwdScanUnavailableNote =
         "Working-directory scan unavailable — the sweep is paused until a scan reads them again (protected projects can't be told apart)."
 }

@@ -8,12 +8,7 @@ See [`SPEC.md`](../SPEC.md) for the canonical workflow contract.
 
 ## High
 
-- [ ] **PID-EPIC-117** [heavy]🧠 | scan-input-fail-closed — Make every scan input the sweep depends on fail closed, as PID-090/093 did for the port scan: a cwd `lsof` or `ps` that gives no answer pauses the sweep or reports a failed scan, never reads as "nothing protected" or "no strays". Discovery supplied by audit-repo 2026-12-10. Surfaced by audit-repo 2026-12-10 (Theme: Fail-closed coverage is per-input, not per-scan).
-  - [x] **PID-117.2** [moderate]🧩 [unattended] | cwd-scan-fail-closed — Completed 2026-12-10.
-  - [x] **PID-117.3** [moderate]🧩 | protect-by-member-cwd — Completed 2026-12-10.
-  - [x] **PID-117.4** [light]🔧 | scan-pause-note — Completed 2026-12-10.
-  - [x] **PID-117.5** [moderate]🧩 | ps-scan-unavailable — Completed 2026-12-11.
-  - [ ] **PID-117.N** [heavy]🧠 | scan-input-fail-closed audit
+(none)
 
 ## Medium
 
@@ -25,7 +20,7 @@ See [`SPEC.md`](../SPEC.md) for the canonical workflow contract.
 
 - [ ] **PID-092** [light] | readme-screenshots — Re-record `docs/screenshots/popover.png` and `clean-all.gif`: both date from 2026-07-03 and show the pre-[[PID-EPIC-086]] popover (PID-titled rows, kind groups, a Needs review section). Operator-recorded; refresh the alt text if the framing changes. From [[PID-086.N]] audit.
 - [ ] **PID-EPIC-118** [light]🔧 | readme-trust-drift — README's public-trust copy trails the code. Discovery supplied by audit-repo 2026-12-10. Surfaced by audit-repo 2026-12-10 (Theme: Docs trail the code at the trust edge).
-  - [ ] **PID-118.2** [light]🔧 | readme-security-and-states — §Security says the docker trust check guards "a docker-kill" (PID-097 removed that route; `docker` runs only for Containers-tab listing/stats); §Menu Bar States names a "ghost outline"/"filled icon" and "Safe kills"/"Review items" where `AppDelegate.updateIcon` draws `cpu` / `cpu.fill` / `arrow.2.circlepath`, red = sweepable strays, yellow = strays none sweepable.
+  - [ ] **PID-118.2** [light]🔧 | readme-security-and-states — §Security says the docker trust check guards "a docker-kill" (PID-097 removed that route; `docker` runs only for Containers-tab listing/stats); §Menu Bar States names a "ghost outline"/"filled icon" and "Safe kills"/"Review items" where `AppDelegate.updateIcon` draws `cpu` / `cpu.fill` / `arrow.2.circlepath` / `exclamationmark.triangle` (failed `ps`, [[PID-117.5]]), red = sweepable strays, yellow = strays none sweepable.
   - [ ] **PID-118.N** [light]🔧 | readme-trust-drift audit
 
 ## Future Opportunities
@@ -34,6 +29,12 @@ See [`SPEC.md`](../SPEC.md) for the canonical workflow contract.
 
 ## Completed
 
+- [x] **PID-EPIC-117** [heavy]🧠 | scan-input-fail-closed — Completed 2026-12-11.
+  - [x] **PID-117.2** [moderate]🧩 [unattended] | cwd-scan-fail-closed — Completed 2026-12-10.
+  - [x] **PID-117.3** [moderate]🧩 | protect-by-member-cwd — Completed 2026-12-10.
+  - [x] **PID-117.4** [light]🔧 | scan-pause-note — Completed 2026-12-10.
+  - [x] **PID-117.5** [moderate]🧩 | ps-scan-unavailable — Completed 2026-12-11.
+  - [x] **PID-117.N** [heavy]🧠 | scan-input-fail-closed audit — Completed 2026-12-11.
 - [x] **PID-119** [moderate]🧩 | cwd-missing-per-row — Completed 2026-12-10.
 - [x] **PID-116** [light] | brand-casing-visitor-paths — `legal/brand-casing.json` now names `README.md` and `integrations/raycast/README.md` as visitor copy; `brand-casing-check.py` passes strict with 0 hits (no visitor-copy fixes needed); no tasknote. Completed 2026-12-05.
 - [x] **PID-115** [moderate]🧩 | disabled-kind-hides-rule — Completed 2026-11-27.
