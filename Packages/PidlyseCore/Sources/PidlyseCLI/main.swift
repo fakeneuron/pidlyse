@@ -195,6 +195,9 @@ private func commandKill(pid: Int32) -> Int32 {
     // the tool scoped to what `pidlyse list --all` shows (any bucket — an explicit
     // per-PID kill mirrors the app's per-row kill button, protection included).
     guard let item = scan.items.first(where: { $0.pid == pid }) else {
+        // With no cwd answer, scoped ignores hide on substring alone (PID-120), so the
+        // PID may be missing for that reason — say so.
+        if scan.cwdScanUnavailable { printErr("pidlyse: \(ScanPipeline.cwdScanUnavailableNote)") }
         printErr("pidlyse: PID \(pid) is not a scan candidate — only processes `pidlyse list --all` surfaces can be killed")
         return 1
     }

@@ -559,20 +559,36 @@ final class ScanCoreTests: XCTestCase {
         let items = [scopeItem(pid: 10, command: "node /app/server.js")]
         let cwds: [Int32: ProcessCwd] = [10: ProcessCwd(label: "bidviz", fullPath: "~/code/bidviz")]
         let rules = [IgnoreRule(substring: "node", pathPrefix: "~/code/bidviz")]
-        XCTAssertEqual(ScanCore.applyScopedIgnores(items, cwds: cwds, rules: rules).count, 0)
+        XCTAssertEqual(ScanCore.applyScopedIgnores(items, cwds: cwds, rules: rules, cwdScanUnavailable: false).count, 0)
     }
 
     func testApplyScopedIgnores_keepsMatchOutsidePrefix() {
         let items = [scopeItem(pid: 10, command: "node /app/server.js")]
         let cwds: [Int32: ProcessCwd] = [10: ProcessCwd(label: "marscharts", fullPath: "~/code/marscharts")]
         let rules = [IgnoreRule(substring: "node", pathPrefix: "~/code/bidviz")]
-        XCTAssertEqual(ScanCore.applyScopedIgnores(items, cwds: cwds, rules: rules).count, 1)
+        XCTAssertEqual(ScanCore.applyScopedIgnores(items, cwds: cwds, rules: rules, cwdScanUnavailable: false).count, 1)
     }
 
     func testApplyScopedIgnores_keepsWhenCwdUnresolved() {
         let items = [scopeItem(pid: 10, command: "node /app/server.js")]
         let rules = [IgnoreRule(substring: "node", pathPrefix: "~/code/bidviz")]
-        XCTAssertEqual(ScanCore.applyScopedIgnores(items, cwds: [:], rules: rules).count, 1)
+        XCTAssertEqual(ScanCore.applyScopedIgnores(items, cwds: [:], rules: rules, cwdScanUnavailable: false).count, 1)
+    }
+
+    // A failed cwd scan can't rule the prefix out, so the substring alone hides (PID-120).
+    func testApplyScopedIgnores_failedCwdScanHidesOnSubstring() {
+        let items = [scopeItem(pid: 10, command: "node /app/server.js"),
+                     scopeItem(pid: 11, command: "vite --port 5173")]
+        let rules = [IgnoreRule(substring: "node", pathPrefix: "~/code/bidviz")]
+        XCTAssertEqual(ScanCore.applyScopedIgnores(items, cwds: [:], rules: rules,
+                                                   cwdScanUnavailable: true).map(\.pid), [11])
+    }
+
+    func testApplyScopedIgnores_failedCwdScanLeavesGlobalRulesToEnumerate() {
+        let items = [scopeItem(pid: 10, command: "node /app/server.js")]
+        let rules = [IgnoreRule(substring: "node", pathPrefix: nil)]
+        XCTAssertEqual(ScanCore.applyScopedIgnores(items, cwds: [:], rules: rules,
+                                                   cwdScanUnavailable: true).count, 1)
     }
 
     func testApplyScopedIgnores_globalRulesIgnoredHere() {
@@ -580,7 +596,7 @@ final class ScanCoreTests: XCTestCase {
         let items = [scopeItem(pid: 10, command: "node /app/server.js")]
         let cwds: [Int32: ProcessCwd] = [10: ProcessCwd(label: "bidviz", fullPath: "~/code/bidviz")]
         let rules = [IgnoreRule(substring: "node", pathPrefix: nil)]
-        XCTAssertEqual(ScanCore.applyScopedIgnores(items, cwds: cwds, rules: rules).count, 1)
+        XCTAssertEqual(ScanCore.applyScopedIgnores(items, cwds: cwds, rules: rules, cwdScanUnavailable: false).count, 1)
     }
 
     // The ` @ ` prefix accepts the same forms as a protected entry (PID-105).
@@ -588,14 +604,14 @@ final class ScanCoreTests: XCTestCase {
         let items = [scopeItem(pid: 10, command: "node /app/server.js")]
         let cwds: [Int32: ProcessCwd] = [10: ProcessCwd(label: "bidviz", fullPath: "~/code/bidviz/web")]
         let rules = [IgnoreRule(substring: "node", pathPrefix: NSHomeDirectory() + "/code/bidviz")]
-        XCTAssertEqual(ScanCore.applyScopedIgnores(items, cwds: cwds, rules: rules).count, 0)
+        XCTAssertEqual(ScanCore.applyScopedIgnores(items, cwds: cwds, rules: rules, cwdScanUnavailable: false).count, 0)
     }
 
     func testApplyScopedIgnores_prefixInADifferentCaseThanCwd() {
         let items = [scopeItem(pid: 10, command: "node /app/server.js")]
         let cwds: [Int32: ProcessCwd] = [10: ProcessCwd(label: "BidViz", fullPath: "~/Code/BidViz")]
         let rules = [IgnoreRule(substring: "node", pathPrefix: "~/code/bidviz")]
-        XCTAssertEqual(ScanCore.applyScopedIgnores(items, cwds: cwds, rules: rules).count, 0)
+        XCTAssertEqual(ScanCore.applyScopedIgnores(items, cwds: cwds, rules: rules, cwdScanUnavailable: false).count, 0)
     }
 
     func testApplyScopedIgnores_substringMustAlsoMatch() {
@@ -603,6 +619,6 @@ final class ScanCoreTests: XCTestCase {
         let items = [scopeItem(pid: 10, command: "node /app/server.js")]
         let cwds: [Int32: ProcessCwd] = [10: ProcessCwd(label: "bidviz", fullPath: "~/code/bidviz")]
         let rules = [IgnoreRule(substring: "vite", pathPrefix: "~/code/bidviz")]
-        XCTAssertEqual(ScanCore.applyScopedIgnores(items, cwds: cwds, rules: rules).count, 1)
+        XCTAssertEqual(ScanCore.applyScopedIgnores(items, cwds: cwds, rules: rules, cwdScanUnavailable: false).count, 1)
     }
 }

@@ -320,16 +320,27 @@ public enum ScanCore {
     /// item is removed when its command contains the rule's substring (case-insensitive)
     /// **and** its resolved cwd sits under the rule's prefix. Global rules
     /// (`pathPrefix == nil`) are handled upstream inside `enumerate` via `ignoredNames`
-    /// and skipped here. Applied by `ScanEngine` after `CwdResolver.processCwds`, since
-    /// `enumerate` itself has no cwd data. An item whose cwd didn't resolve can't be
-    /// scoped, so it's kept (graceful degrade). Pure; `cwds` is the scan's PID→cwd map.
+    /// and skipped here. Applied by `ScanPipeline.run` (its `finish` tail) after
+    /// `CwdResolver.scanCwds`, since `enumerate` itself has no cwd data. On an answered
+    /// cwd scan, an item whose cwd didn't resolve can't be scoped, so it's kept
+    /// (graceful degrade). When the whole cwd scan gave no answer (`cwdScanUnavailable`,
+    /// PID-120), no rule's prefix can be ruled out, so the substring alone hides the
+    /// item. Otherwise a hidden row would reappear for one scan and announce itself as
+    /// a new stray. The cost is that a matching row outside the tree is also hidden for
+    /// that scan. It drops out of the app's CPU history, so it can't read as Idle until
+    /// the window refills. That is the cautious direction: fewer sweeps, never more.
+    /// Pure; `cwds` is the scan's PID→cwd map.
     public static func applyScopedIgnores(_ items: [ProcessItem],
                                           cwds: [Int32: ProcessCwd],
-                                          rules: [IgnoreRule]) -> [ProcessItem] {
+                                          rules: [IgnoreRule],
+                                          cwdScanUnavailable: Bool) -> [ProcessItem] {
         let scoped = rules.filter { $0.pathPrefix != nil }
         guard !scoped.isEmpty else { return items }
         return items.filter { item in
-            guard let cwd = cwds[item.pid]?.fullPath else { return true }
+            guard let cwd = cwds[item.pid]?.fullPath else {
+                return !(cwdScanUnavailable
+                         && scoped.contains { item.command.localizedCaseInsensitiveContains($0.substring) })
+            }
             return !scoped.contains { rule in
                 item.command.localizedCaseInsensitiveContains(rule.substring)
                     && CwdResolver.covers(entry: rule.pathPrefix!, cwd: cwd)

@@ -48,8 +48,14 @@ final class ScanPipelineTests: XCTestCase {
         ]
         let request = ScanRequest(ignoreRules: [IgnoreRule(substring: "vite"),
                                                 IgnoreRule(substring: "worker", pathPrefix: "~/code/proj")])
-        XCTAssertEqual(ScanPipeline.finish([worker, elsewhere, vite], cwds: cwds, request: request).map(\.pid),
+        XCTAssertEqual(ScanPipeline.finish([worker, elsewhere, vite], cwds: cwds, cwdScanUnavailable: false,
+                                           request: request).map(\.pid),
                        [11, 12])
+        // With no cwd answer the scoped rule hides by substring, out-of-tree match
+        // included, rather than letting the hidden row back in (PID-120).
+        XCTAssertEqual(ScanPipeline.finish([worker, elsewhere, vite], cwds: [:], cwdScanUnavailable: true,
+                                           request: request).map(\.pid),
+                       [12])
     }
 
     // MARK: - Protected

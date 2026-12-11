@@ -45,6 +45,7 @@ public struct ScanSnapshot {
     public var cwds: [Int32: ProcessCwd]
     /// The cwd `lsof` gave no answer (PID-117.2), so `cwds` is empty for want of an
     /// answer: no row's protection can be ruled out, and the sweep admits nothing.
+    /// `items` has already had cwd-scoped ignores applied by substring alone (PID-120).
     public var cwdScanUnavailable: Bool
     public var processTable: [Int32: ProcessNode]
     /// The `ps` enumeration gave no answer (PID-117.5), so `items` is empty for want
@@ -115,7 +116,8 @@ public enum ScanPipeline {
         let cwdMap = scannedCwds ?? [:]
         // One bulk `ps` the inspector's parent chain walks to launchd (PID-52.2).
         let procTable = includeProcessTable ? AncestryResolver.processTable() : [:]
-        return ScanSnapshot(items: finish(items, cwds: cwdMap, request: request),
+        return ScanSnapshot(items: finish(items, cwds: cwdMap, cwdScanUnavailable: scannedCwds == nil,
+                                          request: request),
                             listeningPorts: portMap, portScanUnavailable: scannedPorts == nil,
                             cwds: cwdMap, cwdScanUnavailable: scannedCwds == nil,
                             processTable: procTable)
@@ -123,10 +125,12 @@ public enum ScanPipeline {
 
     /// The pure tail of `run`: the request's cwd-scoped ignores, which need the cwd
     /// map and so can't run inside `enumerate` (global ones already did). Split out
-    /// so the tests pin which rules the pipeline applies.
-    static func finish(_ items: [ProcessItem], cwds: [Int32: ProcessCwd],
+    /// so the tests pin which rules the pipeline applies. With no cwd answer they hide by
+    /// substring alone (PID-120).
+    static func finish(_ items: [ProcessItem], cwds: [Int32: ProcessCwd], cwdScanUnavailable: Bool,
                        request: ScanRequest) -> [ProcessItem] {
-        ScanCore.applyScopedIgnores(items, cwds: cwds, rules: request.ignoreRules)
+        ScanCore.applyScopedIgnores(items, cwds: cwds, rules: request.ignoreRules,
+                                    cwdScanUnavailable: cwdScanUnavailable)
     }
 
     // MARK: - Sweep predicates
