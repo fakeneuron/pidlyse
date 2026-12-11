@@ -17,7 +17,6 @@ See [`SPEC.md`](../SPEC.md) for the canonical workflow contract.
 ## Low
 
 - [ ] **PID-092** [light] | readme-screenshots — Re-record `docs/screenshots/popover.png` and `clean-all.gif`: both date from 2026-07-03 and show the pre-[[PID-EPIC-086]] popover (PID-titled rows, kind groups, a Needs review section). Operator-recorded; refresh the alt text if the framing changes. From [[PID-086.N]] audit.
-- [ ] **PID-124** [light] | cwd-scan-undecodable-output — A finished `lsof` run whose output fails strict UTF-8 decode (`Shell.swift:105`, `?? ""`) reads as an empty cwd answer in `CwdResolver.scanCwds`, not as no answer, so `cwdScanUnavailable` stays false. `ScanCore.scanPS` already treats empty output as nil. Check `PortRegistry.scanListeningPorts` for the same gap.
 
 ## Future Opportunities
 
@@ -25,6 +24,7 @@ See [`SPEC.md`](../SPEC.md) for the canonical workflow contract.
 
 ## Completed
 
+- [x] **PID-124** [light] | cwd-scan-undecodable-output — Completed 2026-12-11.
 - [x] **PID-123** [light] | agents-conventions-split — Completed 2026-12-11.
 - [x] **PID-EPIC-118** [light]🔧 | readme-trust-drift — Completed 2026-12-11.
   - [x] **PID-118.2** [light]🔧 | readme-security-and-states — Completed 2026-12-11.

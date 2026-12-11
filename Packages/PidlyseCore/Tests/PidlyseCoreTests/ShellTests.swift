@@ -79,6 +79,18 @@ final class ShellTests: XCTestCase {
         XCTAssertFalse(Shell.runReporting("/no/such/pidlyse-bin", [], timeout: 1).finished)
     }
 
+    func testRunReporting_undecodableStdoutIsNoAnswer() {
+        // PID-124: a run that exits 0 but prints non-UTF-8 is not an empty answer.
+        let bad = Shell.runReporting("/usr/bin/printf", ["\\377\\376"], timeout: Shell.Budget.ps)
+        XCTAssertEqual(bad.output, "")
+        XCTAssertTrue(bad.ok)
+        XCTAssertFalse(bad.finished)
+        let good = Shell.runReporting("/usr/bin/printf", ["ok"], timeout: Shell.Budget.ps)
+        XCTAssertEqual(good.output, "ok")
+        XCTAssertTrue(good.finished)
+        XCTAssertEqual(Shell.run("/usr/bin/printf", ["\\377"], timeout: Shell.Budget.ps).output, "")
+    }
+
     func testRun_deadlineOverrideZero_discardsAFastCommand() {
         Shell.deadlineOverride = 0
         let result = Shell.run("/bin/echo", ["ok"], timeout: Shell.Budget.ps)

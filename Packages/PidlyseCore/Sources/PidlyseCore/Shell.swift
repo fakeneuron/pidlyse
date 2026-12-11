@@ -51,7 +51,8 @@ public enum Shell {
     }
 
     /// `run`, plus whether the child ran to exit (PID-090): `finished` is false on
-    /// launch failure, expiry, or a stuck drain, so a caller can tell "the tool
+    /// launch failure, expiry, a stuck drain, or stdout that is not valid UTF-8
+    /// (PID-124; `ok` still tracks the exit status), so a caller can tell "the tool
     /// gave no answer" from "the tool exited non-zero with nothing to say".
     public static func runReporting(_ path: String, _ args: [String],
                                     timeout: TimeInterval) -> (output: String, ok: Bool, finished: Bool) {
@@ -102,7 +103,11 @@ public enum Shell {
         if drained.wait(timeout: .now() + killGrace) == .timedOut {
             return ("", false, false)
         }
-        let text = String(data: collected.get(), encoding: .utf8) ?? ""
+        // Stdout that is not valid UTF-8 is no answer, not an empty one: `finished`
+        // is false so a reporting caller cannot read it as "nothing to report" (PID-124).
+        guard let text = String(data: collected.get(), encoding: .utf8) else {
+            return ("", task.terminationStatus == 0, false)
+        }
         return (text, task.terminationStatus == 0, true)
     }
 

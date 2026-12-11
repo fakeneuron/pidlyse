@@ -517,8 +517,8 @@ public enum ScanCore {
     /// failed to launch (`Shell.runReporting`'s `finished`), exited non-zero, or printed
     /// nothing. Unlike `lsof`, a finished `ps -ax` that exits non-zero or prints an empty
     /// table has nothing true to say — the table always holds at least `ps` itself — so
-    /// it counts as no answer too (`Shell` also hands back `""` for stdout that isn't
-    /// UTF-8). `ps` is injectable for tests; nil runs the live query.
+    /// it counts as no answer too (`Shell` reports stdout that isn't UTF-8 as not
+    /// `finished`, PID-124). `ps` is injectable for tests; nil runs the live query.
     public static func scanPS(ps: (output: String, ok: Bool, finished: Bool)? = nil) -> String? {
         let result = ps ?? runPS()
         guard result.finished, result.ok,
