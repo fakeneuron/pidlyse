@@ -434,7 +434,7 @@ struct MenuBarView: View {
 
     private func killPhaseColor(_ phase: KillPhase) -> Color {
         switch phase {
-        case .gone:                          return .green
+        case .gone, .goneUnchecked:          return .green
         case .respawned:                     return .orange
         case .survived:                      return .red
         case .killing, .unkillable, .skipped: return .secondary

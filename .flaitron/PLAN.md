@@ -12,7 +12,7 @@ See [`SPEC.md`](../SPEC.md) for the canonical workflow contract.
 
 ## Medium
 
-- [ ] **PID-122** [moderate] | respawn-check-failed-ps — A kill whose follow-up `ps` fails (PID-117.5) skips the respawn fold, so a respawner reports `.gone`. Report unverified, or check at the next healthy scan.
+(none)
 
 ## Low
 
@@ -27,6 +27,7 @@ See [`SPEC.md`](../SPEC.md) for the canonical workflow contract.
 
 ## Completed
 
+- [x] **PID-122** [moderate]🧩 | respawn-check-failed-ps — Completed 2026-12-11.
 - [x] **PID-121** [moderate]🧩 | member-cwd-churn — Completed 2026-12-11.
 - [x] **PID-120** [moderate]🧩 | scoped-ignore-cwd-fail — Completed 2026-12-11.
 - [x] **PID-EPIC-117** [heavy]🧠 | scan-input-fail-closed — Completed 2026-12-11.

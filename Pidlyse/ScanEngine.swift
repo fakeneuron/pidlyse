@@ -502,7 +502,10 @@ final class ScanEngine: ObservableObject {
     /// headless sweep (PID-62.5). Marks each row `.killing`, kills through
     /// `KillService` (SIGTERM → 2 s → SIGKILL, verified), logs confirmed deaths and
     /// arms respawn watches, then rescans and asks whether each verified death's own
-    /// watch was answered: back already means `.respawned`, not `.gone`.
+    /// watch was answered: back already means `.respawned`, not `.gone`. A rescan
+    /// whose `ps` failed folds nothing, and one whose cwd scan failed builds
+    /// signatures that can't match the armed watch, so an unanswered death reads
+    /// `.goneUnchecked` rather than claiming it stayed gone (PID-122).
     /// `completion` gets the honest tally on the main thread once that scan has
     /// published. Must be called on the main thread; never kills without an
     /// explicit trigger.
@@ -536,10 +539,18 @@ final class ScanEngine: ObservableObject {
                 // Each killed identity has its own watch and one comeback answers
                 // one watch (PID-069), so identical rows — killed together or in
                 // separate clicks — never share a verdict.
+                // An earlier scan may already have answered the watch, so ask that first.
                 for item in targets where phases[item.pid] == .gone {
-                    guard self.respawnHistory.didRespawn(pid: item.pid, startTime: item.startTime) else { continue }
-                    phases[item.pid] = .respawned
-                    self.setKillPhase(.respawned, for: item, token: token)
+                    let answer: KillPhase
+                    if self.respawnHistory.didRespawn(pid: item.pid, startTime: item.startTime) {
+                        answer = .respawned
+                    } else if self.psScanUnavailable || self.cwdScanUnavailable {
+                        answer = .goneUnchecked
+                    } else {
+                        continue
+                    }
+                    phases[item.pid] = answer
+                    self.setKillPhase(answer, for: item, token: token)
                 }
                 DispatchQueue.main.asyncAfter(deadline: .now() + self.killFeedbackLinger) { [weak self] in
                     self?.clearKillFeedback(targets, token: token)

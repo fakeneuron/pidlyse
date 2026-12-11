@@ -556,6 +556,60 @@ final class ScanEngineLifecycleTests: XCTestCase {
         waitForLoggedCleans(1)
     }
 
+    /// PID-122: a failed follow-up `ps` folds nothing into the respawn cache, so a
+    /// verified death can't claim it stayed gone — it reads unchecked, still cleaned.
+    func testKillUnderAFailedPSReportsRespawnUnchecked() {
+        let row = item(10)
+        var failed = snapshot([])
+        failed.psScanUnavailable = true
+        let engine = makeEngine(FakeSource(snapshot([row]), failed), killer: { _, done in
+            DispatchQueue.main.async { done([10: .confirmed]) }
+        })
+        scanAndWait(engine)
+
+        let reported = expectation(description: "kill reported")
+        var report: KillReport?
+        engine.kill([row]) {
+            report = $0
+            reported.fulfill()
+        }
+        wait(for: [reported], timeout: 5)
+
+        XCTAssertEqual(engine.killPhase(for: row), .goneUnchecked)
+        XCTAssertEqual(report?.gone, 0)
+        XCTAssertEqual(report?.unchecked, 1)
+        XCTAssertEqual(report?.headline, "Cleaned 1 of 1")
+        XCTAssertEqual(engine.departedItems.keys.sorted(), [10])
+        waitForLoggedCleans(1)
+    }
+
+    /// PID-122 review: a failed follow-up cwd scan builds cwd-less signatures that
+    /// can't match the armed watch, so a comeback goes unseen — unchecked too.
+    func testKillUnderAFailedCwdScanReportsRespawnUnchecked() {
+        let row = item(10, start: 1)
+        let comeback = item(20, start: Int(Date().timeIntervalSince1970) + 60)
+        let cwd = ProcessCwd(label: "app", fullPath: "~/code/app")
+        var blind = snapshot([comeback])
+        blind.cwdScanUnavailable = true
+        let engine = makeEngine(FakeSource(snapshot([row], cwds: [10: cwd]), blind), killer: { _, done in
+            DispatchQueue.main.async { done([10: .confirmed]) }
+        })
+        scanAndWait(engine)
+
+        let reported = expectation(description: "kill reported")
+        var report: KillReport?
+        engine.kill([row]) {
+            report = $0
+            reported.fulfill()
+        }
+        wait(for: [reported], timeout: 5)
+
+        XCTAssertEqual(engine.killPhase(for: row), .goneUnchecked)
+        XCTAssertEqual(report?.unchecked, 1)
+        XCTAssertEqual(report?.gone, 0)
+        waitForLoggedCleans(1)
+    }
+
     func testFailedFirstPSStillReleasesInitialScanWaiters() {
         // PID-117.5: a cold-launch Shortcut waits on the first scan; a failed one must
         // still answer it, with the ps note rather than an empty clean result.

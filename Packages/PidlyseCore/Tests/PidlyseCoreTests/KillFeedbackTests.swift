@@ -17,9 +17,10 @@ final class KillFeedbackTests: XCTestCase {
         XCTAssertEqual(KillPhase(.notKilled), .skipped)
     }
 
-    func testPhase_onlyGoneAndRespawnedAreDeparted() {
+    func testPhase_onlyVerifiedDeathsAreDeparted() {
         XCTAssertTrue(KillPhase.gone.isDeparted)
         XCTAssertTrue(KillPhase.respawned.isDeparted)
+        XCTAssertTrue(KillPhase.goneUnchecked.isDeparted)
         for phase: KillPhase in [.killing, .survived, .unkillable, .skipped] {
             XCTAssertFalse(phase.isDeparted, "\(phase)")
         }
@@ -61,6 +62,18 @@ final class KillFeedbackTests: XCTestCase {
         XCTAssertEqual(report.headline, "Cleaned 1 of 5")
         XCTAssertEqual(report.details,
                        "1 respawned \u{00B7} 1 didn\u{2019}t die \u{00B7} 1 can\u{2019}t kill \u{00B7} 1 skipped")
+    }
+
+    /// PID-122: a verified death whose respawn check couldn't run is cleaned —
+    /// headline and reclaimed memory — with the caveat named in the details.
+    func testReport_uncheckedCountsAsCleaned_withCaveat() {
+        let items = [proc(1, rssKB: 2048), proc(2, rssKB: 1024), proc(3, rssKB: 4096)]
+        let report = KillReport(items: items, phases: [1: .gone, 2: .goneUnchecked, 3: .respawned])
+        XCTAssertEqual(report.gone, 1)
+        XCTAssertEqual(report.unchecked, 1)
+        XCTAssertEqual(report.reclaimedKB, 3072)
+        XCTAssertEqual(report.summaryLine, "Cleaned 2 of 3 \u{00B7} 1 respawned \u{00B7} 1 respawn unchecked \u{00B7} 3 MB reclaimed")
+        XCTAssertEqual(KillPhase.goneUnchecked.label, "gone?")
     }
 
     func testSummaryLine_nothingFreed_omitsReclaimed() {

@@ -11,6 +11,10 @@ public enum KillPhase: Equatable {
     case gone
     /// Verified gone, then back under a new PID by the follow-up scan.
     case respawned
+    /// Verified gone, but the follow-up scan's `ps` or cwd scan failed, so whether
+    /// it came back is unknown (PID-122). Counts as cleaned; never produced by the CLI,
+    /// which has no follow-up scan.
+    case goneUnchecked
     /// SIGTERM and SIGKILL delivered, still running under the same identity.
     case survived
     /// `EPERM` — owned by another user; nothing was signalled.
@@ -35,6 +39,7 @@ public enum KillPhase: Equatable {
         case .killing:    return "killing\u{2026}"
         case .gone:       return "gone"
         case .respawned:  return "respawned"
+        case .goneUnchecked: return "gone?"
         case .survived:   return "didn\u{2019}t die"
         case .unkillable: return "can\u{2019}t kill"
         case .skipped:    return "skipped"
@@ -47,6 +52,7 @@ public enum KillPhase: Equatable {
         case .killing:    return "SIGTERM sent; SIGKILL follows after the 2 s grace period if needed."
         case .gone:       return "Verified gone."
         case .respawned:  return "Verified gone, but something started it again under a new PID."
+        case .goneUnchecked: return "Verified gone; the respawn check was skipped because the follow-up scan failed."
         case .survived:   return "SIGTERM and SIGKILL were delivered, but the process is still running."
         case .unkillable: return "Owned by another user \u{2014} Pidlyse can\u{2019}t signal it."
         case .skipped:    return "The PID was reused since the scan, so nothing was signalled."
@@ -55,7 +61,7 @@ public enum KillPhase: Equatable {
 
     /// Whether the row's process is no longer there — the row lingers only to show
     /// the result.
-    public var isDeparted: Bool { self == .gone || self == .respawned }
+    public var isDeparted: Bool { self == .gone || self == .respawned || self == .goneUnchecked }
 }
 
 /// The honest tally of a bulk kill (PID-62.5): what actually happened to each row,
@@ -67,6 +73,9 @@ public struct KillReport: Equatable {
     public let gone: Int
     /// Verified gone, then back. Reported apart from `gone`: that kill didn't stick.
     public let respawned: Int
+    /// Verified gone, but the follow-up check couldn't run (PID-122). Counted as
+    /// cleaned in the headline and reclaimed memory, with a caveat in `details`.
+    public let unchecked: Int
     public let survived: Int
     public let unkillable: Int
     public let skipped: Int
@@ -81,21 +90,24 @@ public struct KillReport: Equatable {
         requested = items.count
         gone = count(.gone)
         respawned = count(.respawned)
+        unchecked = count(.goneUnchecked)
         survived = count(.survived)
         unkillable = count(.unkillable)
         skipped = count(.skipped)
-        reclaimedKB = items.filter { phases[$0.pid] == .gone }.reduce(0) { $0 + $1.rssKB }
+        reclaimedKB = items.filter { phases[$0.pid] == .gone || phases[$0.pid] == .goneUnchecked }
+            .reduce(0) { $0 + $1.rssKB }
     }
 
-    /// `Cleaned 4 of 6`.
-    public var headline: String { "Cleaned \(gone) of \(requested)" }
+    /// `Cleaned 4 of 6` — an unchecked death is still a verified one.
+    public var headline: String { "Cleaned \(gone + unchecked) of \(requested)" }
 
     /// Everything that didn't simply die, then the memory freed:
-    /// `1 respawned · 1 didn’t die · 1.2 GB reclaimed`. Empty when there's nothing
+    /// `1 respawned · 1 respawn unchecked · 1 didn’t die · 1.2 GB reclaimed`. Empty when there's nothing
     /// to add.
     public var details: String {
         var parts: [String] = []
         if respawned > 0 { parts.append("\(respawned) respawned") }
+        if unchecked > 0 { parts.append("\(unchecked) respawn unchecked") }
         if survived > 0 { parts.append("\(survived) \(KillPhase.survived.label)") }
         if unkillable > 0 { parts.append("\(unkillable) \(KillPhase.unkillable.label)") }
         if skipped > 0 { parts.append("\(skipped) skipped") }
